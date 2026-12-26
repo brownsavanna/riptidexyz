@@ -1,0 +1,19 @@
+# Environment files
+.env
+.env.*
+*.env
+!.env.example
+
+# Private keys
+*.pem
+*.key
+*.p12
+*.pfx
+*.ppk
+id_rsa*
+id_dsa*
+id_ecdsa*
+id_ed25519*
+
+# Dependencies
+node_modules/
