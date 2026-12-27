@@ -64,7 +64,7 @@ test("renting: launches with credits and survives a refresh", async ({ page }) =
   await page.goto("/portfolio");
   const card = page.getByRole("article", { name: "Rental R-1006" });
   await expect(card.getByText("Running", { exact: true })).toBeVisible();
-  await expect(card.getByText(/^ssh riptide@sample-gpu\.invalid/)).toBeVisible();
+  await expect(card.getByText(/^ssh riptyde@sample-gpu\.invalid/)).toBeVisible();
   await expect(card.getByText("8 h", { exact: true })).toBeVisible();
 });
 
@@ -195,7 +195,7 @@ test("resetting restores the sample data and cancels an action in progress", asy
 
 test("the dashboard explains the product and points agents to a working API", async ({ page, request }) => {
   await page.goto("/");
-  await expect(page.getByText("RIPTIDExyz lets humans and AI agents rent GPUs in one click using dollar-backed compute credits, with escrow deposits that automatically refund you if a GPU fails.")).toBeVisible();
+  await expect(page.getByText("Riptyde lets humans and AI agents rent GPUs in one click using dollar-backed compute credits, with escrow deposits that automatically refund you if a GPU fails.")).toBeVisible();
   await page.getByRole("link", { name: "Connect an AI agent" }).click();
   await expect(page.getByRole("heading", { name: "Agent API" })).toBeInViewport();
 

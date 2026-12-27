@@ -1,7 +1,8 @@
 /**
- * SAMPLE DATA. Every price, operator, balance and event shown in RIPTIDExyz comes from this one file.
+ * SAMPLE DATA. Every price, operator, balance and event shown in the app comes from this one file.
  * Nothing here is a real quote, partner, user or contract. Replace these exports to connect real services.
  */
+import { SITE } from "@/config/site";
 import type { Activity, AppState, CreditInfo, CreditSymbol, Operator, Rental, Vault } from "@/lib/types";
 
 export const STATE_VERSION = 1;
@@ -75,17 +76,17 @@ export const DEMO_TIMING = { actionMs: 700, paidMs: 1_500, healthCheckMs: 3_500 
 export const AUTO_REFUND_MS = 60_000;
 export const EXPIRY_ALERT_MINUTES = 30;
 
-export const SAMPLE_SSH_KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAISAMPLEKEYFORPROTOTYPEUSEONLY0000000000 sample@riptidexyz";
+export const SAMPLE_SSH_KEY = `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAISAMPLEKEYFORPROTOTYPEUSEONLY0000000000 sample@${SITE.slug}`;
 export const SAMPLE_ACCOUNT_LABEL = "Sample account";
 /** The .invalid domain can never resolve, so these details cannot reach a real machine. */
 export const SAMPLE_ACCESS = {
   sshHost: "sample-gpu.invalid",
   sshPort: 22022,
-  sshUser: "riptide",
+  sshUser: SITE.slug,
   jupyterUrl: "https://sample-notebook.invalid/lab",
 };
 
-/** PLACEHOLDERS. No RIPTIDExyz contract is deployed, so every address is the zero address on purpose. */
+/** PLACEHOLDERS. No contract is deployed, so every address is the zero address on purpose. */
 const PLACEHOLDER_ADDRESS = "0x0000000000000000000000000000000000000000" as const;
 export const PLACEHOLDER_CONTRACTS = [
   { name: "Test USDG", purpose: "Test stablecoin that backs each credit", address: PLACEHOLDER_ADDRESS },

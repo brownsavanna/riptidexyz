@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 import { THEME_KEY } from "@/lib/theme";
 import { Icon } from "./ui";
 
-const EVENT = "riptidexyz:theme";
+const EVENT = THEME_KEY;
 
 function subscribe(listener: () => void) {
   window.addEventListener(EVENT, listener);

@@ -1,4 +1,5 @@
 import { createServer, type IncomingMessage } from "node:http";
+import { SITE } from "@/config/site";
 import { handle } from "./app";
 
 const MAX_BODY_BYTES = 10_000;
@@ -37,10 +38,10 @@ const server = createServer(async (incoming, outgoing) => {
     console.error("Request failed:", error instanceof Error ? error.message : "unknown error");
     response = Response.json({ error: "Something went wrong." }, { status: 500 });
   }
-  outgoing.writeHead(response.status, { ...Object.fromEntries(response.headers), "X-Content-Type-Options": "nosniff", "X-Served-By": "riptidexyz-api" });
+  outgoing.writeHead(response.status, { ...Object.fromEntries(response.headers), "X-Content-Type-Options": "nosniff", "X-Served-By": `${SITE.slug}-api` });
   outgoing.end(Buffer.from(await response.arrayBuffer()));
 });
 
 server.requestTimeout = 15_000;
-server.listen(port, () => console.log(`RIPTIDExyz sample API is listening on port ${port}`));
+server.listen(port, () => console.log(`${SITE.name} sample API is listening on port ${port}`));
 process.on("SIGTERM", () => server.close(() => process.exit(0)));

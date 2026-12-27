@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { SITE } from "@/config/site";
 import { CREDITS, averageRentalPrice, rentalPriceHistory } from "@/data/mockData";
 import { signedPercent, usd } from "@/lib/format";
 import { backing, gpuMinutesPerCredit } from "@/lib/math";
@@ -27,7 +28,7 @@ export function DashboardView() {
         <div>
           <h1 className="max-w-3xl text-4xl leading-[1.02] font-extrabold sm:text-6xl">On-chain GPU power, ready in one click.</h1>
           <p className="mt-5 max-w-3xl text-xl leading-relaxed font-medium">
-            RIPTIDExyz lets humans and AI agents rent GPUs in one click using dollar-backed compute credits, with escrow deposits that automatically refund you if a GPU fails.
+            {SITE.name} lets humans and AI agents rent GPUs in one click using dollar-backed compute credits, with escrow deposits that automatically refund you if a GPU fails.
           </p>
           <p className="mt-3 max-w-3xl text-lg leading-relaxed text-muted">
             Buy H100, H200, B200, A100 and L40S credits, each backed by its own reserve of USDG, a digital dollar. Swap them back for USDG whenever you like, or use them to launch a GPU. Planned for Robinhood Chain.

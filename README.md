@@ -1,10 +1,10 @@
-# RIPTIDExyz
+# RIPTYDE
 
-RIPTIDExyz lets humans and AI agents rent GPUs in one click using dollar-backed compute credits, with escrow deposits that automatically refund you if a GPU fails.
+Riptyde lets humans and AI agents rent GPUs in one click using dollar-backed compute credits, with escrow deposits that automatically refund you if a GPU fails.
 
 This is a clickable prototype. It is planned for Robinhood Chain (chain ID 4663) and set up only for **Robinhood Chain Testnet (chain ID 46630)**.
 
-Everything in it is **sample data**. No contracts are deployed, no real money is involved, and it cannot connect to mainnet.
+Everything in it is **sample data**. No real money is involved, and it cannot connect to mainnet. Trades from a connected wallet can use the testnet once you deploy the Vault.
 
 ## Run it on Windows
 
@@ -39,10 +39,26 @@ Then open http://localhost:3000. If PowerShell blocks `npm`, use `npm.cmd` inste
 | `src/lib/engine.ts` | Trading, renting, escrow, refunds and pool rules |
 | `src/lib/store.ts` | Saves state in the browser, and stands in for a backend |
 | `src/lib/agentApi.ts`, `src/app/api` | The sample agent API, described on the Docs page |
+| `src/config/site.ts` | The product name and domain. The domain is a placeholder until it is confirmed |
+| `contracts` | The testnet Vault, test USDG and credit tokens, with their tests |
+| `src/lib/vault.ts` | Wallet trading on the testnet Vault |
 | `src/server` | The same agent API as a standalone backend for Railway |
 | `src/lib/testnet.ts` | The testnet settings, the only network defined |
 | `src/components/views` | The page screens |
 | `public/logo.svg`, `public/logo-icon.svg` | The full logo and the icon |
+
+## Trade from a real wallet on the testnet
+
+Connected wallets trade sample balances until a Vault is deployed. To switch on real testnet trades:
+
+1. Add a little test ETH on Robinhood Chain Testnet to your browser wallet.
+2. In PowerShell, run `npm run build`, then `npm run deploy:page`.
+3. Open http://localhost:3001/deploy in the browser that has your wallet, and approve the one transaction.
+4. On Vercel, add the address it shows as `NEXT_PUBLIC_VAULT_ADDRESS`, then redeploy.
+
+The Vault refuses to deploy on any chain except 46630. It has no owner, uses its own free test USDG, and has not been audited. Trades go through the Vault only, because there is no Uniswap pool on the testnet. Rentals, liquidity and My GPUs still use sample data.
+
+After changing a contract, run `forge test` and `forge build` in `contracts`, then `npm run contracts:export`.
 
 ## Put it online
 
