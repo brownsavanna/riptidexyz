@@ -1,14 +1,26 @@
 // SPDX-License-Identifier: UNLICENSED
 pragma solidity 0.8.28;
 
-import {CreditToken, TestUSDG} from "./Token.sol";
+import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
+import {Ownable2Step} from "@openzeppelin/contracts/access/Ownable2Step.sol";
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
+import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import {Pausable} from "@openzeppelin/contracts/utils/Pausable.sol";
+import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+import {CreditToken} from "./CreditToken.sol";
 
-/// @title Riptyde testnet Vault
-/// @notice Creates and buys back five GPU credits at their USDG backing. For Robinhood Chain Testnet only. Not audited.
-/// There is no owner: nobody can change prices, pause trading or withdraw reserves.
-contract RiptydeVault {
+/// @title Riptyde Vault
+/// @notice Creates and buys back five GPU credits at their USDG backing. Not audited.
+///
+/// The owner can pause minting, change the fee up to 2%, set the mint limits and keep the vendor list. The owner cannot
+/// take USDG out, create credits without payment, or stop anyone redeeming. Fees stay in the reserve of the credit that
+/// was traded, so they raise the backing for its holders.
+contract RiptydeVault is Ownable2Step, Pausable, ReentrancyGuard {
+    using SafeERC20 for IERC20;
+
     uint256 public constant CREDIT_COUNT = 5;
-    uint256 public constant FEE_BPS = 25;
+    uint256 public constant MAX_FEE_BPS = 200;
     uint256 private constant BPS = 10_000;
     uint256 private constant ONE = 1e6;
     /// @dev Credits that exist only in the price formula, at the starting price. They make rounding tricks on a
@@ -39,26 +51,54 @@ contract RiptydeVault {
         uint256 balance;
     }
 
-    struct Account {
+    struct Status {
         uint256 usdg;
         uint256 allowance;
-        uint256 nextClaimAt;
+        uint256 feeBps;
+        uint256 maxMintPerTx;
+        uint256 maxVaultUsdgCap;
+        uint256 totalReserve;
+        bool mintPaused;
     }
 
-    TestUSDG public immutable usdg;
+    IERC20 public immutable usdg;
+    uint256 public feeBps = 25;
+    /// @notice The most USDG one mint may spend.
+    uint256 public maxMintPerTx;
+    /// @notice Minting stops when the reserves of all credits together would pass this much USDG.
+    uint256 public maxVaultUsdgCap;
+    /// @notice The reserves of all credits together. USDG sent here by mistake is not counted and cannot be recovered.
+    uint256 public totalReserve;
+    mapping(address => bool) public isVendor;
+
     Credit[CREDIT_COUNT] private credits;
+    /// @dev The place in `credits`, plus one. Zero means the token is not one of ours.
+    mapping(address => uint256) private place;
 
-    event Bought(address indexed account, uint256 indexed creditId, uint256 usdgIn, uint256 creditsOut, uint256 fee);
-    event Sold(address indexed account, uint256 indexed creditId, uint256 creditsIn, uint256 usdgOut, uint256 fee);
+    event Minted(address indexed account, address indexed creditToken, uint256 usdgIn, uint256 creditsOut, uint256 fee);
+    event Redeemed(address indexed account, address indexed creditToken, uint256 creditsIn, uint256 usdgOut, uint256 fee);
+    event RedeemedForVendor(address indexed account, address indexed vendor, address indexed creditToken, uint256 creditsIn, uint256 usdgOut);
+    event FeeChanged(uint256 feeBps);
+    event LimitsChanged(uint256 maxMintPerTx, uint256 maxVaultUsdgCap);
+    event VendorChanged(address indexed vendor, bool allowed);
 
-    error WrongChain();
     error UnknownCredit();
+    error UnknownVendor();
     error AmountTooSmall();
     error BelowMinimum(uint256 out);
+    error AboveMintLimit();
+    error AboveVaultCap();
+    error FeeTooHigh();
+    error BadAddress();
+    error WrongDecimals();
 
-    constructor() {
-        if (block.chainid != 46_630) revert WrongChain();
-        usdg = new TestUSDG();
+    constructor(address usdg_, address owner_, uint256 maxMintPerTx_, uint256 maxVaultUsdgCap_) Ownable(owner_) {
+        if (usdg_.code.length == 0) revert BadAddress();
+        if (IERC20Metadata(usdg_).decimals() != 6) revert WrongDecimals();
+        usdg = IERC20(usdg_);
+        maxMintPerTx = maxMintPerTx_;
+        maxVaultUsdgCap = maxVaultUsdgCap_;
+        emit LimitsChanged(maxMintPerTx_, maxVaultUsdgCap_);
         _add(0, "Riptyde H100 Credit", "SURGE", 2_460_000);
         _add(1, "Riptyde H200 Credit", "CREST", 3_360_000);
         _add(2, "Riptyde B200 Credit", "SWELL", 5_094_700);
@@ -67,57 +107,76 @@ contract RiptydeVault {
     }
 
     function _add(uint256 id, string memory name, string memory symbol, uint256 startPrice) private {
-        credits[id].token = new CreditToken(name, symbol);
+        CreditToken token = new CreditToken(name, symbol);
+        credits[id].token = token;
         credits[id].startPrice = startPrice;
+        place[address(token)] = id + 1;
     }
 
-    /// @notice Spend USDG on new credits. Fails if fewer than `minimumOut` credits would be received.
-    function buy(uint256 creditId, uint256 usdgIn, uint256 minimumOut) external returns (uint256 out) {
+    // --- Trading -------------------------------------------------------------------------------------------------
+
+    /// @notice Spend USDG on new credits. Fails if fewer than `minCreditsOut` credits would be received.
+    function mint(address creditToken, uint256 usdgAmount, uint256 minCreditsOut) external nonReentrant whenNotPaused returns (uint256 out) {
+        if (usdgAmount > maxMintPerTx) revert AboveMintLimit();
+        Credit storage credit = _credit(creditToken);
         uint256 fee;
-        (out, fee) = quoteBuy(creditId, usdgIn);
+        (out, fee) = _quoteMint(credit, usdgAmount);
         if (out == 0) revert AmountTooSmall();
-        if (out < minimumOut) revert BelowMinimum(out);
-        Credit storage credit = credits[creditId];
-        credit.reserve += usdgIn - fee;
+        if (out < minCreditsOut) revert BelowMinimum(out);
+        if (totalReserve + usdgAmount > maxVaultUsdgCap) revert AboveVaultCap();
+        credit.reserve += usdgAmount;
+        totalReserve += usdgAmount;
         credit.fees += fee;
         credit.buys += 1;
-        credit.usdgIn += usdgIn;
-        emit Bought(msg.sender, creditId, usdgIn, out, fee);
-        usdg.transferFrom(msg.sender, address(this), usdgIn);
+        credit.usdgIn += usdgAmount;
+        usdg.safeTransferFrom(msg.sender, address(this), usdgAmount);
         credit.token.mint(msg.sender, out);
+        emit Minted(msg.sender, creditToken, usdgAmount, out, fee);
     }
 
-    /// @notice Return credits for USDG. Fails if less than `minimumOut` USDG would be received.
-    function sell(uint256 creditId, uint256 creditsIn, uint256 minimumOut) external returns (uint256 out) {
+    /// @notice Return credits for USDG, paid to the caller. Works even while minting is paused.
+    function redeemUsdg(address creditToken, uint256 amount, uint256 minUsdgOut) external nonReentrant returns (uint256 out) {
+        return _redeem(creditToken, amount, minUsdgOut);
+    }
+
+    /// @notice Redeem in order to pay an approved GPU vendor. Works even while minting is paused.
+    /// @dev The USDG goes to the caller, who then pays the vendor. It is deliberately not sent to `vendor`: Texel and
+    /// LATENS credit whoever pays them, against a payment that wallet signed or a quote made for it, so a transfer from
+    /// this contract would reach them without buying the caller anything.
+    function redeemToVendor(address creditToken, uint256 amount, address vendor, uint256 minUsdgOut) external nonReentrant returns (uint256 out) {
+        if (!isVendor[vendor]) revert UnknownVendor();
+        out = _redeem(creditToken, amount, minUsdgOut);
+        emit RedeemedForVendor(msg.sender, vendor, creditToken, amount, out);
+    }
+
+    function _redeem(address creditToken, uint256 amount, uint256 minUsdgOut) private returns (uint256 out) {
+        Credit storage credit = _credit(creditToken);
         uint256 fee;
-        (out, fee) = quoteSell(creditId, creditsIn);
+        (out, fee) = _quoteRedeem(credit, amount);
         if (out == 0) revert AmountTooSmall();
-        if (out < minimumOut) revert BelowMinimum(out);
-        Credit storage credit = credits[creditId];
-        credit.reserve -= out + fee;
+        if (out < minUsdgOut) revert BelowMinimum(out);
+        credit.reserve -= out;
+        totalReserve -= out;
         credit.fees += fee;
         credit.sells += 1;
         credit.usdgOut += out;
-        emit Sold(msg.sender, creditId, creditsIn, out, fee);
-        credit.token.burn(msg.sender, creditsIn);
-        usdg.transfer(msg.sender, out);
+        credit.token.burn(msg.sender, amount);
+        usdg.safeTransfer(msg.sender, out);
+        emit Redeemed(msg.sender, creditToken, amount, out, fee);
     }
 
-    function quoteBuy(uint256 creditId, uint256 usdgIn) public view returns (uint256 out, uint256 fee) {
-        (uint256 dollars, uint256 supply) = _pricing(creditId);
-        fee = _fee(usdgIn);
-        out = ((usdgIn - fee) * supply) / dollars;
+    // --- Reading -------------------------------------------------------------------------------------------------
+
+    function quoteMint(address creditToken, uint256 usdgAmount) external view returns (uint256 out, uint256 fee) {
+        return _quoteMint(_credit(creditToken), usdgAmount);
     }
 
-    function quoteSell(uint256 creditId, uint256 creditsIn) public view returns (uint256 out, uint256 fee) {
-        (uint256 dollars, uint256 supply) = _pricing(creditId);
-        uint256 gross = (creditsIn * dollars) / supply;
-        fee = _fee(gross);
-        out = gross - fee;
+    function quoteRedeem(address creditToken, uint256 amount) external view returns (uint256 out, uint256 fee) {
+        return _quoteRedeem(_credit(creditToken), amount);
     }
 
-    /// @notice Everything the website needs, in one read.
-    function snapshot(address user) external view returns (CreditView[CREDIT_COUNT] memory list, Account memory account) {
+    /// @notice Everything the app shows, in one call. Pass the zero address when no wallet is connected.
+    function snapshot(address user) external view returns (CreditView[CREDIT_COUNT] memory list, Status memory status) {
         for (uint256 id = 0; id < CREDIT_COUNT; ++id) {
             Credit storage credit = credits[id];
             list[id] = CreditView({
@@ -133,18 +192,64 @@ contract RiptydeVault {
                 balance: credit.token.balanceOf(user)
             });
         }
-        account = Account(usdg.balanceOf(user), usdg.allowance(user, address(this)), usdg.nextClaimAt(user));
+        status = Status(usdg.balanceOf(user), usdg.allowance(user, address(this)), feeBps, maxMintPerTx, maxVaultUsdgCap, totalReserve, paused());
     }
 
-    function _pricing(uint256 creditId) private view returns (uint256 dollars, uint256 supply) {
-        if (creditId >= CREDIT_COUNT) revert UnknownCredit();
-        Credit storage credit = credits[creditId];
+    function _credit(address creditToken) private view returns (Credit storage) {
+        uint256 at = place[creditToken];
+        if (at == 0) revert UnknownCredit();
+        return credits[at - 1];
+    }
+
+    function _quoteMint(Credit storage credit, uint256 usdgAmount) private view returns (uint256 out, uint256 fee) {
+        (uint256 dollars, uint256 supply) = _pricing(credit);
+        fee = _fee(usdgAmount);
+        out = ((usdgAmount - fee) * supply) / dollars;
+    }
+
+    function _quoteRedeem(Credit storage credit, uint256 amount) private view returns (uint256 out, uint256 fee) {
+        (uint256 dollars, uint256 supply) = _pricing(credit);
+        uint256 gross = (amount * dollars) / supply;
+        fee = _fee(gross);
+        out = gross - fee;
+    }
+
+    function _pricing(Credit storage credit) private view returns (uint256 dollars, uint256 supply) {
         dollars = credit.reserve + (VIRTUAL_CREDITS * credit.startPrice) / ONE;
         supply = credit.token.totalSupply() + VIRTUAL_CREDITS;
     }
 
     /// @dev Fees round up, so rounding never favours the trader.
-    function _fee(uint256 amount) private pure returns (uint256) {
-        return (amount * FEE_BPS + BPS - 1) / BPS;
+    function _fee(uint256 amount) private view returns (uint256) {
+        return (amount * feeBps + BPS - 1) / BPS;
+    }
+
+    // --- Owner ---------------------------------------------------------------------------------------------------
+
+    /// @notice Stops minting. Redeeming always stays open.
+    function pause() external onlyOwner {
+        _pause();
+    }
+
+    function unpause() external onlyOwner {
+        _unpause();
+    }
+
+    function setFeeBps(uint256 newFeeBps) external onlyOwner {
+        if (newFeeBps > MAX_FEE_BPS) revert FeeTooHigh();
+        feeBps = newFeeBps;
+        emit FeeChanged(newFeeBps);
+    }
+
+    function setLimits(uint256 newMaxMintPerTx, uint256 newMaxVaultUsdgCap) external onlyOwner {
+        maxMintPerTx = newMaxMintPerTx;
+        maxVaultUsdgCap = newMaxVaultUsdgCap;
+        emit LimitsChanged(newMaxMintPerTx, newMaxVaultUsdgCap);
+    }
+
+    function setVendor(address vendor, bool allowed) external onlyOwner {
+        if (vendor == address(0)) revert BadAddress();
+        isVendor[vendor] = allowed;
+        emit VendorChanged(vendor, allowed);
     }
 }

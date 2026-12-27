@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { CREDITS } from "@/data/mockData";
-import { CREDIT_SYMBOLS, type CreditSymbol } from "@/lib/types";
+import { CREDITS, CREDIT_SYMBOLS, type CreditSymbol } from "@/data/credits";
 import { Icon } from "./ui";
 
 /** All five credits at a glance. Pressing one chooses it in the trade form. */
@@ -33,7 +32,7 @@ export function TierGrid(props: { title: string; tag: ReactNode; selected: Credi
           </button>
         ))}
         <Link href="/gpu" className="flex min-h-14 items-center justify-between gap-3 bg-surface p-4 font-semibold hover:bg-raised focus-visible:-outline-offset-3">
-          Compare GPU operators
+          Compare live GPUs
           <Icon name="arrow" />
         </Link>
       </div>

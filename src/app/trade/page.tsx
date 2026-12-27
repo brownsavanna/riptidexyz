@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { TradeView } from "@/components/views/TradeView";
-import { CREDIT_SYMBOLS } from "@/lib/types";
+import { CREDIT_SYMBOLS } from "@/data/credits";
 
 export const metadata: Metadata = { title: "Trade" };
 

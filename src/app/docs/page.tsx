@@ -1,24 +1,19 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { LogoMark } from "@/components/Logo";
-import { PageTitle, SampleTag } from "@/components/ui";
+import { ExternalLink, PageTitle } from "@/components/ui";
 import { SITE } from "@/config/site";
-import { AUTO_REFUND_MS, CREDITS, PLACEHOLDER_CONTRACTS, RESERVATION_FEE_RATE, RESERVATION_MINUTES, SEED_THRESHOLD } from "@/data/mockData";
-import { DEPOSIT_RATE, POOL_FEE, VAULT_FEE } from "@/lib/math";
-import { robinhoodTestnetChain } from "@/lib/testnet";
-import { CREDIT_SYMBOLS } from "@/lib/types";
-import { VAULT_ADDRESS } from "@/lib/vault";
+import { ESCROW_ADDRESS, PROVIDERS, USDG_ADDRESS, VAULT_ADDRESS, explorerAddress, robinhoodChain } from "@/config/network";
+import { CREDITS, CREDIT_SYMBOLS } from "@/data/credits";
 
 export const metadata: Metadata = { title: "Docs" };
-
-const share = (rate: number) => `${Number((rate * 100).toFixed(4))}%`;
 
 const SECTIONS = [
   ["how-it-works", "How it works"],
   ["fees", "Fees"],
-  ["renting", "Redeeming for a GPU"],
-  ["refunds", "Escrow and refunds"],
-  ["operators", "Operator rules"],
+  ["renting", "Renting a GPU"],
+  ["refunds", "Refunds"],
+  ["escrow", "The rental escrow"],
   ["owner", "What the owner can do"],
   ["risks", "Risks"],
   ["contracts", "Contracts"],
@@ -50,10 +45,13 @@ function Facts({ rows }: { rows: readonly (readonly [string, ReactNode])[] }) {
 const Bullets = ({ items }: { items: string[] }) => <ul className="grid list-disc gap-2 pl-5 marker:text-accent">{items.map((item) => <li key={item}>{item}</li>)}</ul>;
 const Code = ({ children }: { children: string }) => <pre className="rounded-2xl border border-line bg-raised p-4 font-mono text-sm leading-relaxed break-words whitespace-pre-wrap">{children}</pre>;
 
+const Address = ({ value }: { value: string }) => <ExternalLink href={explorerAddress(value)} className="inline-flex min-h-11 items-center font-mono text-sm break-all underline">{value}</ExternalLink>;
+const Mono = ({ children }: { children: string }) => <code className="font-mono text-sm break-words">{children}</code>;
+
 export default function DocsPage() {
   return (
     <>
-      <PageTitle title={`How ${SITE.wordmark} works`}>A plain-English guide to credits, rentals, fees, refunds and risks. It describes the planned first version. {VAULT_ADDRESS ? "Only the test Vault is live, on the testnet." : "Nothing here is live yet."}</PageTitle>
+      <PageTitle title={`How ${SITE.wordmark} works`}>A plain-English guide to credits, rentals, fees, refunds and risks on {robinhoodChain.name}.</PageTitle>
       <div className="grid items-start gap-10 lg:grid-cols-[14rem_1fr]">
         <nav aria-label="On this page" className="panel p-2 lg:sticky lg:top-24">
           <LogoMark className="mt-2 mb-1 ml-3 size-10" />
@@ -63,9 +61,9 @@ export default function DocsPage() {
         </nav>
         <div className="grid min-w-0 gap-10 lg:max-w-3xl">
           <Section id="how-it-works">
-            <p>There are five credits, one for each type of GPU. Each has its own separate reserve of USDG, a digital dollar. On the test network, a test version with no value is used.</p>
-            <Facts rows={CREDIT_SYMBOLS.map((symbol) => [symbol, `${CREDITS[symbol].gpu} with ${CREDITS[symbol].memory} of memory. ${CREDITS[symbol].goodFor}.`] as const)} />
-            <p>A credit&apos;s backing is its USDG reserve divided by the credits in supply. If a reserve holds 2,000 USDG and there are 1,000 credits, each credit is backed by 2 USDG.</p>
+            <p>{SITE.name} does two things. It shows live GPUs from Texel and LATENS and lets you rent them from your own wallet. It also has five credits, one for each type of GPU, that you can hold and redeem.</p>
+            <Facts rows={CREDIT_SYMBOLS.map((symbol) => [symbol, `${CREDITS[symbol].gpu}. ${CREDITS[symbol].goodFor}.`] as const)} />
+            <p>Each credit has its own reserve of USDG, a digital dollar. Its backing is that reserve divided by the credits in supply. If a reserve holds 2,000 USDG and there are 1,000 credits, each is backed by about 2 USDG. The Vault&apos;s formula also counts 1,000 credits at the starting price that nobody owns, which keeps the price steady while a reserve is small.</p>
             <p className="rounded-2xl bg-blush p-5 text-xl leading-snug font-bold tracking-tight">Backing does not follow GPU rental prices. The amount of GPU time a credit buys does.</p>
             <p>If a credit is backed by 2 USDG and a GPU costs 4 USDG an hour, one credit buys 30 minutes. If the price drops to 2 USDG, the same credit buys an hour.</p>
           </Section>
@@ -73,63 +71,59 @@ export default function DocsPage() {
           <Section id="fees">
             <Facts
               rows={[
-                ["Buy at the Vault", <>{share(VAULT_FEE)}. Credits you get = USDG in × (1 − 0.0025) ÷ backing.</>],
-                ["Redeem at the Vault", <>{share(VAULT_FEE)}. USDG you get = credits × backing × (1 − 0.0025).</>],
-                ["Swap on Uniswap v3", <>{share(POOL_FEE)} pool fee. The pool price can differ from the backing.</>],
-                ["Reserve a GPU", <>{share(RESERVATION_FEE_RATE)} of the rental price. This is a sample value and is not final.</>],
-                ["Network fees", "Planned to be covered for you."],
+                ["Buy at the Vault", "0.25%. It stays in the reserve of the credit you buy."],
+                ["Redeem at the Vault", "0.25%. It stays in the reserve of the credit you redeem."],
+                ["Rent from Texel", "Texel's price. We add nothing."],
+                ["Rent from LATENS", "LATENS' price, which includes storage and its own fee. We add nothing."],
+                ["Network fees", `A small amount of ETH on ${robinhoodChain.name}. Paying Texel with USDG needs only a signature, so it costs none.`],
               ]}
             />
-            <p>Vault fees are set aside for the trading pools. When a credit has collected {SEED_THRESHOLD} USDG, anyone can press Add to pool. That amount is also a sample value.</p>
+            <p>The owner can change the Vault fee, but never above 2%. The Trade page always shows the current one.</p>
           </Section>
 
           <Section id="renting">
-            <p>Choose a credit, the hours and an operator. You see the full price before you sign in. When you press Launch GPU, your credits are redeemed for USDG at the Vault, that USDG is locked in escrow, and the GPU starts. It is one step, so you never end up with redeemed credits and no GPU order.</p>
-            <p>You can also pay with USDG and keep your credits.</p>
+            <p>Choose a GPU, a length of time and your SSH public key. We ask the provider for the exact price and show it to you. Nothing is paid until you approve that amount in your wallet. We never hold your money or your keys.</p>
             <Facts
               rows={[
-                ["Paid", "Your payment and the operator's deposit are locked in escrow."],
-                ["Starting", "The operator prepares the GPU and it goes through a health check."],
-                ["Running", "The check passed. You have your Jupyter link or SSH command."],
-                ["Ended", "The time ran out, or you ended early."],
-                ["Refunded", "The GPU failed, or a reservation was not used."],
+                ["Texel", "You sign one USDG payment for the exact amount. Texel starts the GPU first and takes the payment after, so a GPU that is not free costs nothing."],
+                ["LATENS", "You lock the exact amount in LATENS' own escrow contract. LATENS then starts the GPU."],
+                ["With credits", "Your credits are redeemed at the Vault first. The USDG arrives in your wallet, and your wallet pays the provider. If the second step fails, you keep the USDG."],
               ]}
             />
-            <p>You can also hold a GPU for {RESERVATION_MINUTES} minutes and start it later from My GPUs.</p>
+            <p>The Vault does not send USDG straight to a provider. Texel and LATENS credit the wallet that pays them, so money sent by a contract would not buy you a GPU.</p>
+            <p>My GPUs keeps your connection details in your browser only. Keep a note of the rental id if you change device.</p>
           </Section>
 
           <Section id="refunds">
-            <p>Escrow is a locked holding account. Neither you nor the operator can take money out until the rental has an outcome.</p>
             <Facts
               rows={[
-                ["GPU fails its health check", "You get back the full rental price and reservation fee, plus the operator's whole deposit."],
-                ["GPU fails while running", "You get back the reservation fee and all unused time, plus the operator's whole deposit. The operator is paid for the time that worked."],
-                ["You end early", "You get back unused time. The operator keeps the reservation fee and gets the deposit back."],
-                ["You do not use a reservation", "You get back the rental price. The operator keeps the reservation fee and gets the deposit back."],
-                ["Rental finishes normally", "The operator is paid in full and gets the deposit back."],
+                ["Texel GPU does not start", "Nothing is charged."],
+                ["You end a Texel rental early", "Time you did not use stays with your wallet as Texel credits. You can use or refund them at texel.run."],
+                ["LATENS GPU does not arrive", "Thirty minutes after you paid, LATENS' contract lets your wallet take the whole payment back. My GPUs has a button for it."],
+                ["A GPU stops working", "Contact the provider. Texel and LATENS set their own rules, and we cannot refund a payment made to them."],
               ]}
             />
-            <p>Refunds are automatic. Running GPUs are checked every {AUTO_REFUND_MS / 1_000} seconds, and a failure is refunded from escrow without you asking. You can also press Claim refund in My GPUs to get it sooner. Unused time is counted from when the GPU failed.</p>
           </Section>
 
-          <Section id="operators">
-            <Bullets
-              items={[
-                "Operators are independent companies that supply the GPUs. They must be verified before they can list one.",
-                `For each rental, the operator locks a deposit worth ${share(DEPOSIT_RATE)} of the full rental price.`,
-                "Every GPU must pass a health check before it is handed over.",
-                "An operator who fails to deliver loses the deposit to the renter.",
+          <Section id="escrow">
+            <p>{SITE.name} has its own escrow contract for GPU operators that agree to be paid through it. Texel and LATENS do not use it. {ESCROW_ADDRESS ? "It is live, and" : "It is not live yet, and"} no operator is signed up with us.</p>
+            <Facts
+              rows={[
+                ["Reserved", "The full price is locked, along with any deposit the operator agreed to put up."],
+                ["Active", "The arbiter confirmed that the GPU passed its health check."],
+                ["Ended", "The operator is paid for the time that was used. The rest goes back to the renter, and the deposit goes back to the operator."],
+                ["Refunded", "If the GPU never started, both sides get everything back. If it failed its health check, the renter also gets the operator's deposit."],
               ]}
             />
-            <p>The operators in this prototype are made up. {SITE.name} has no operator partners yet.</p>
+            <p>A GPU can be held for up to 7 days before it starts. If a started rental is never settled, either side can release it after 60 days, and the renter gets the full price back.</p>
           </Section>
 
           <Section id="owner">
-            <p>This is the planned design. So far only the test Vault and its test tokens have been written. The Vault is in <code className="font-mono text-sm break-all">contracts/src/RiptydeVault.sol</code>. It has not been audited, and it has no owner, so nobody has the powers below. {VAULT_ADDRESS ? "It is live on the testnet." : "It is not live here. It goes live when its address is set in NEXT_PUBLIC_VAULT_ADDRESS."} The rental escrow and settlement contracts have not been written yet.</p>
             <Facts
               rows={[
-                ["The owner could", "Pause new credit purchases, approve or remove operators, and change fees within a fixed limit."],
-                ["The owner could not", "Take USDG from a reserve, create unbacked credits, stop you redeeming, or take money from escrow."],
+                ["The owner can", "Pause buying and new escrow rentals, change the Vault fee up to 2%, set the purchase limits, keep the list of approved providers, and choose the arbiter."],
+                ["The owner cannot", "Take USDG out of a reserve or the escrow, create credits without payment, or stop you redeeming."],
+                ["The arbiter can", "Decide when an escrow rental started, how much of its price the operator earned, and whether the GPU failed. The money can only go to that renter and that operator."],
               ]}
             />
             <p>There is no {SITE.name} platform token.</p>
@@ -138,61 +132,64 @@ export default function DocsPage() {
           <Section id="risks">
             <Bullets
               items={[
-                "Smart contracts can have bugs. The test Vault has not been audited, and the rental escrow and settlement contracts have not been written yet.",
+                "The Vault and the escrow contract have not been audited. A bug could lose the money in them, so only use what you can afford to lose.",
+                "Payments are real and cannot be undone.",
                 "A credit is not a promise of a fixed number of GPU hours. If rental prices rise, it buys less time.",
+                "Buying and redeeming each cost a fee, so redeeming straight away returns less than you paid.",
                 "USDG is run by its issuer, which can freeze or change it. If it loses its value, so does the backing.",
-                "Uniswap prices can move away from the backing, especially for large trades.",
-                "Operators can fail. The deposit adds some compensation but may not cover lost work, so save often.",
-                "Deciding that a GPU has failed relies on a health check that runs outside the blockchain.",
+                "Texel and LATENS are separate companies. They set their own prices and can change or stop their service.",
+                "In the escrow contract, the arbiter's decision is trusted and is made outside the blockchain.",
               ]}
             />
           </Section>
 
           <Section id="contracts">
-            <p>The app is set up only for {robinhoodTestnetChain.name}, chain ID {robinhoodTestnetChain.id}. The planned main network is Robinhood Chain, chain ID 4663. This prototype cannot connect to it.</p>
-            {VAULT_ADDRESS ? (
-              <>
-                <p>The test Vault is live on the testnet. It creates its own test USDG and the five credits, has no owner, and has not been audited. Test USDG is free, has no value and is not the real USDG.</p>
-                <p><a className="inline-flex min-h-11 items-center font-mono text-sm break-all underline" href={`${robinhoodTestnetChain.blockExplorers.default.url}/address/${VAULT_ADDRESS}`} target="_blank" rel="noreferrer">{VAULT_ADDRESS}</a></p>
-                <p className="font-semibold">The addresses below are placeholders, so never send anything to them.</p>
-              </>
-            ) : (
-              <p className="font-semibold">Nothing has been deployed. Every address below is a placeholder, so never send anything to it.</p>
-            )}
-            <Facts rows={PLACEHOLDER_CONTRACTS.filter(({ name }) => !VAULT_ADDRESS || (name !== "Test USDG" && name !== "Credit Vault")).map(({ name, purpose, address }) => [name, <>{purpose}.<code className="mt-1 block font-mono text-sm break-all">{address}</code><strong className="text-warn">Placeholder, not deployed</strong></>] as const)} />
+            <p>Everything runs on {robinhoodChain.name}, chain ID {robinhoodChain.id}. Check an address here before you send anything to it.</p>
+            <Facts
+              rows={[
+                ["Vault", VAULT_ADDRESS ? <Address value={VAULT_ADDRESS} /> : "Not live yet"],
+                ["Rental escrow", ESCROW_ADDRESS ? <Address value={ESCROW_ADDRESS} /> : "Not live yet"],
+                ["USDG", <Address key="usdg" value={USDG_ADDRESS} />],
+                ["Texel credits", <Address key="texel" value={PROVIDERS.texel.payTo} />],
+                ["LATENS escrow", <Address key="latens" value={PROVIDERS.latens.payTo} />],
+              ]}
+            />
+            <p>The source is in <Mono>contracts/src/RiptydeVault.sol</Mono> and <Mono>contracts/src/RentalEscrow.sol</Mono>. Neither has been audited.</p>
           </Section>
 
           <Section id="api">
-            <p>AI agents can compare, rent and refund GPUs without using these pages. You can try it now with sample data. It takes no real payment and starts no real GPU.</p>
-            <p>To keep your rentals to yourself, send a key with every rental request, as <code className="font-mono text-sm">Authorization: Bearer your-key</code> or <code className="font-mono text-sm">X-Agent-Key: your-key</code>. Only the same key can see, start or refund them. While this is an open demo, you can make up any key, and requests without one share the same rentals. If access is limited to approved keys, other requests get a 401 answer.</p>
-            <div><SampleTag /></div>
-            <h3 className="text-xl font-bold">1. Compare operators</h3>
-            <Code>{`GET /api/v1/offers?gpu=H100&hours=4`}</Code>
-            <h3 className="text-xl font-bold">2. Rent a GPU in one request</h3>
-            <Code>{`POST /api/v1/rentals
+            <p>AI agents can compare and rent GPUs without using these pages. The agent pays from its own wallet, so this API never needs a private key. Payments are real.</p>
+            <h3 className="text-xl font-bold">1. Compare live GPUs</h3>
+            <Code>{`GET /api/v1/gpu/offers?provider=all&sku=SURGE`}</Code>
+            <p>No key is needed. The provider can be texel, latens or all. The sku is optional. Rent only offers where <Mono>available</Mono> is true. The others are listed for comparison.</p>
+            <h3 className="text-xl font-bold">2. Ask for the price</h3>
+            <Code>{`POST /api/v1/gpu/rent
 Content-Type: application/json
-Authorization: Bearer your-key
+Authorization: Bearer your-agent-key
 Idempotency-Key: a-unique-id-for-this-order
 
 {
-  "gpu": "H100",
-  "hours": 4,
-  "operatorId": "sample-operator-c",
-  "payWith": "credits",
-  "maxPayment": 4,
-  "access": "jupyter"
+  "provider": "texel",
+  "offerId": "h100-pcie",
+  "minutes": 60,
+  "maxUsd": 5,
+  "sshPublicKey": "ssh-ed25519 AAAA..."
 }`}</Code>
-            <p>The unique ID stops a repeated request from paying twice. The maximum payment stops an agent from paying more than it agreed to. It is in credits or USDG, whichever the agent pays with.</p>
-            <p>To use an SSH key, set access to &quot;ssh&quot; and add &quot;sshPublicKey&quot;. To reserve a GPU instead of starting it, add &quot;start&quot;: &quot;later&quot;.</p>
-            <h3 className="text-xl font-bold">3. Start a reserved GPU</h3>
-            <Code>{`POST /api/v1/rentals/{id}/start`}</Code>
-            <h3 className="text-xl font-bold">4. Check on a rental</h3>
-            <Code>{`GET /api/v1/rentals/{id}`}</Code>
-            <p>The answer includes the status, the end time, the connection details and any refund.</p>
-            <h3 className="text-xl font-bold">5. Ask for a refund</h3>
-            <Code>{`POST /api/v1/rentals/{id}/refund`}</Code>
-            <p>Failures are refunded automatically, so this only speeds things up. To try one, add &quot;simulateFailure&quot;: true in step 2, and the GPU will fail its health check.</p>
-            <p>Agent rentals use a separate sample account, so they do not appear in My GPUs. They are kept in the memory of one server and are cleared when it restarts. A website on serverless hosting must send them to the standalone backend with BACKEND_URL, or they can disappear between requests.</p>
+            <p>The answer is 402 Payment Required, with the provider&apos;s own payment request. We check that it asks for USDG, goes to the provider&apos;s known address and is not above your <Mono>maxUsd</Mono>. For LATENS, use whole hours and add the paying wallet as <Mono>X-Latens-Wallet</Mono>.</p>
+            <h3 className="text-xl font-bold">3. Pay and send it again</h3>
+            <Facts
+              rows={[
+                ["Texel", <>Sign the payment in the <Mono>PAYMENT-REQUIRED</Mono> header (x402 version 2) and send it back as <Mono>PAYMENT-SIGNATURE</Mono>.</>],
+                ["LATENS", <>Lock the amount in LATENS&apos; escrow, then send <Mono>X-Payment</Mono> with the quote id and transaction hash as base64 JSON.</>],
+              ]}
+            />
+            <p>Keep the body and the Idempotency-Key the same. A repeated request then returns the first result instead of paying twice. If a payment never got a clear answer, a different payment for the same order is refused with 409.</p>
+            <h3 className="text-xl font-bold">4. Check on a rental, or end it</h3>
+            <Code>{`GET /api/v1/gpu/rentals/{id}
+POST /api/v1/gpu/rentals/{id}/end`}</Code>
+            <p>Only the key that made a rental can see or end it. Only Texel rentals can be ended early. Rentals are remembered until the server restarts, so save the full answer from step 3.</p>
+            <h3 className="text-xl font-bold">Direct access</h3>
+            <p><Mono>/api/texel/*</Mono> and <Mono>/api/latens/*</Mono> pass requests to each provider&apos;s public API. Cookies and Authorization headers are never passed on. To read a LATENS rental, send its token as <Mono>X-Latens-Rental-Token</Mono>.</p>
           </Section>
         </div>
       </div>

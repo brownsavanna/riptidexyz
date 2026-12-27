@@ -1,18 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { AUTO_REFUND_MS, CREDITS, EXPIRY_ALERT_MINUTES, OPERATORS, SAMPLE_ACCESS } from "@/data/mockData";
-import { cancelReservation, endEarly, portfolioValue, requestFailureRefund, settle, simulateFault, startReservation } from "@/lib/engine";
-import { credits, duration, hoursLabel, timeAgo, usd, usdg } from "@/lib/format";
-import { backing } from "@/lib/math";
-import { perform, useAction, useAppState, useNow } from "@/lib/store";
-import { CREDIT_SYMBOLS, type AppState, type Rental } from "@/lib/types";
-import { useAuth } from "../auth";
-import { RentalStatusBadge } from "../rental";
-import { ActionNotice, BusyLabel, EmptyState, Modal, Notice, PageLoading, PageTitle, Row, SampleTag } from "../ui";
+import { useCallback, useState, type ReactNode } from "react";
+import type { Address } from "viem";
+import { ESCROW_ADDRESS, PROVIDERS, VAULT_ADDRESS, explorerTx, robinhoodChain } from "@/config/network";
+import { CREDITS, CREDIT_SYMBOLS } from "@/data/credits";
+import { leaveEscrow, readEscrow, type EscrowRental } from "@/lib/activity";
+import { credits, duration, fromUnits, minutesLabel, timeAgo, usd, usdg } from "@/lib/format";
+import { endTexel, fetchStatus, finishLatens, refundLatens, type RentalStatus } from "@/lib/launch";
+import { useRentals, type SavedRental } from "@/lib/rentals";
+import { useAction, useNow } from "@/lib/store";
+import { backingOf } from "@/lib/vault";
+import { shortAddress, useAuth } from "../auth";
+import { ActionNotice, BusyLabel, EmptyState, ExternalLink, LiveTag, Modal, Notice, PageLoading, PageTitle, ProviderBadge, Row } from "../ui";
+import { useLive, useUsdg, useVault } from "../useVault";
 
-type RunAction = (name: string, change: (state: AppState, now: number) => AppState, message: (rental: Rental) => string) => void;
+const REFUND_AFTER_MS = 30 * 60_000;
+const SETTLE_TIMEOUT_MS = 60 * 24 * 60 * 60_000;
 
 function CopyField({ label, value }: { label: string; value: string }) {
   const [result, setResult] = useState("");
@@ -26,7 +30,7 @@ function CopyField({ label, value }: { label: string; value: string }) {
   };
   return (
     <div>
-      <p className="mb-1 text-sm text-muted">{label} (sample, does not connect)</p>
+      <p className="mb-1 text-sm text-muted">{label}</p>
       <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
         <code className="flex min-h-11 items-center rounded-2xl bg-sunken px-3 py-2 font-mono text-sm break-all select-all">{value}</code>
         <button type="button" className="btn btn-quiet" onClick={() => void copy()}>{result === "Copied" ? "Copied" : "Copy"}</button>
@@ -36,135 +40,210 @@ function CopyField({ label, value }: { label: string; value: string }) {
   );
 }
 
-function RentalCard({ rental }: { rental: Rental }) {
+function Facts({ facts }: { facts: readonly (readonly [string, ReactNode])[] }) {
+  return (
+    <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+      {facts.map(([label, value]) => (
+        <div key={label} className="min-w-0">
+          <dt className="text-sm text-muted">{label}</dt>
+          <dd className="text-lg font-bold break-words">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function RentalCard({ rental }: { rental: SavedRental }) {
   const now = useNow();
   const { status, busy, run } = useAction();
-  const [action, setAction] = useState("");
-  const [confirming, setConfirming] = useState<"end" | "cancel" | null>(null);
-  const operator = OPERATORS.find(({ id }) => id === rental.operatorId);
-  const remaining = rental.endsAt === null ? 0 : rental.endsAt - now;
-  const total = rental.rentalPrice + rental.reservationFee;
-  const reserved = rental.status === "paid" && rental.reservedUntil !== null;
-  const broken = rental.status === "running" && rental.failedAt !== null;
-
-  const act: RunAction = (name, change, message) => {
-    setAction(name);
-    setConfirming(null);
-    void run(async () => {
-      const result = await perform((state, at) => {
-        const next = change(state, at);
-        return { state: next, result: next.rentals.find(({ id }) => id === rental.id) ?? rental };
-      });
-      return message(result);
-    });
+  const [step, setStep] = useState("");
+  const [confirming, setConfirming] = useState(false);
+  const read = useCallback(() => fetchStatus(rental), [rental]);
+  const over = rental.createdAt + rental.minutes * 60_000 + 24 * 60 * 60_000 < now;
+  const live = useLive<RentalStatus>(rental.id && !rental.refund && !over ? read : null, `${rental.key}:${rental.id}`, 20_000);
+  const { name, site } = PROVIDERS[rental.provider];
+  const refundAt = rental.createdAt + REFUND_AFTER_MS;
+  const details = live.data;
+  const ended = /^(ended|terminated|stopped|expired|failed|refunded)$/i.test(details?.state ?? "");
+  const act = (label: string, action: () => Promise<string>) => {
+    setStep(label);
+    void run(action);
   };
-  const label = (name: string, text: string, working: string) => <BusyLabel busy={busy && action === name} working={working}>{text}</BusyLabel>;
-  const returned = (item: Rental) => `${usdg(item.settlement?.buyer ?? 0)} was returned to your balance.`;
 
   return (
-    <article className="panel grid gap-4 p-4 sm:p-6" aria-label={`Rental ${rental.id}`}>
+    <article className="panel grid gap-4 p-4 sm:p-6" aria-label={`${rental.gpuModel} from ${name}`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="text-xl font-bold">{CREDITS[rental.credit].gpu} for {hoursLabel(rental.hours)}</h3>
-          <p className="text-muted">{operator?.name}, {operator?.region}. Order {rental.id}</p>
+          <h3 className="flex flex-wrap items-center gap-2 text-xl font-bold">{rental.gpuModel} <ProviderBadge provider={rental.provider} /></h3>
+          <p className="text-muted">{minutesLabel(rental.minutes)}, started {timeAgo(rental.createdAt, now).toLowerCase()}</p>
         </div>
-        <RentalStatusBadge status={rental.status} />
+        <span className="pill capitalize">{rental.refund ? "Refunded" : over ? "Finished" : !rental.id ? "Not confirmed" : (details?.state ?? "Checking")}</span>
       </div>
-      <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-        <div>
-          <dt className="text-sm text-muted">{reserved ? "Held for" : "Time left"}</dt>
-          <dd className="text-xl font-bold">{reserved ? duration((rental.reservedUntil ?? now) - now) : rental.status === "running" ? duration(remaining) : "Not started"}</dd>
-        </div>
-        <div>
-          <dt className="text-sm text-muted">Cost</dt>
-          <dd className="text-xl font-bold">{usdg(total)}</dd>
-        </div>
-        <div>
-          <dt className="text-sm text-muted">Operator deposit</dt>
-          <dd className="text-xl font-bold">{usdg(rental.deposit)}</dd>
-        </div>
-      </dl>
+      <Facts
+        facts={[
+          ["Paid", usdg(fromUnits(rental.paid))],
+          ["Paid time left", rental.refund || ended || over ? "None" : details?.secondsLeft != null ? duration(details.secondsLeft * 1_000) : "–"],
+          ["Payment", rental.payment ? <ExternalLink href={explorerTx(rental.payment.hash)} className="text-link inline-flex min-h-11 min-w-11 items-center text-base">Blockscout</ExternalLink> : "Signed for Texel"],
+        ]}
+      />
+      {!rental.refund && !ended && !over && details?.ssh && <CopyField label="Connect from a terminal" value={details.ssh} />}
+      {!rental.refund && !ended && !over && details?.ssh && details.jupyter && (
+        <>
+          <CopyField label={`Jupyter: run this, then open http://localhost:${details.jupyter.port}`} value={`${details.ssh} -N -L ${details.jupyter.port}:localhost:${details.jupyter.port}`} />
+          <CopyField label="Jupyter token" value={details.jupyter.token} />
+        </>
+      )}
+      {rental.id && !rental.refund && !ended && !over && details && !details.ssh && <Notice tone="warn">{name} is getting your GPU ready. This usually takes a few minutes.</Notice>}
+      {live.failed && <Notice tone="warn">{name} is not answering, so this may be out of date. This page keeps trying.</Notice>}
+      {rental.refund && <Notice tone="good">Your whole payment came back to your wallet. <ExternalLink href={explorerTx(rental.refund)}>See it on Blockscout</ExternalLink></Notice>}
 
-      {broken && <Notice tone="bad">This GPU has stopped responding. {usdg(settle(rental, "failed-while-running", now).buyer)} will be refunded from escrow automatically within {Math.max(1, Math.ceil(((rental.failedAt ?? now) + AUTO_REFUND_MS - now) / 1_000))} seconds, or you can claim it now.</Notice>}
-      {rental.status === "running" && !broken && (
-        rental.access === "ssh" ? (
-          <CopyField label="SSH command" value={`ssh ${SAMPLE_ACCESS.sshUser}@${SAMPLE_ACCESS.sshHost} -p ${SAMPLE_ACCESS.sshPort}`} />
-        ) : (
-          <CopyField label="Jupyter link" value={SAMPLE_ACCESS.jupyterUrl} />
-        )
+      {rental.payment && !rental.refund && !rental.id && (
+        <>
+          <Notice tone="warn">Your payment is in LATENS&apos; escrow, but the GPU was not confirmed. Try again, or take the payment back {now < refundAt ? `in ${duration(refundAt - now)}` : "now"} if none arrives.</Notice>
+          <div className="grid gap-2 sm:flex">
+            <button type="button" className="btn btn-primary" disabled={busy} onClick={() => act("Asking LATENS", async () => (await finishLatens(rental), "Your GPU is starting."))}>Try again</button>
+          </div>
+        </>
       )}
-      {rental.status === "starting" && <Notice tone="warn">Checking the GPU before we hand it over.</Notice>}
-      {rental.status === "paid" && !reserved && <Notice tone="warn">Payment is in escrow. The operator is getting the GPU ready.</Notice>}
-
-      {reserved && (
-        <div className="grid gap-2 sm:flex">
-          <button type="button" className="btn btn-primary" disabled={busy} onClick={() => act("start", (state, at) => startReservation(state, rental.id, at), () => "Your GPU is being prepared.")}>
-            {label("start", "Start GPU", "Starting")}
-          </button>
-          <button type="button" className="btn btn-quiet" disabled={busy} onClick={() => setConfirming("cancel")}>{label("cancel", "Cancel reservation", "Cancelling")}</button>
-        </div>
+      {rental.payment && !rental.refund && now >= refundAt && !details?.ssh && !over && (
+        <button type="button" className="btn btn-quiet sm:justify-self-start" disabled={busy} onClick={() => act("Check your wallet", async () => (await refundLatens(rental), "Your payment came back to your wallet."))}>Take my payment back</button>
       )}
-      {rental.status === "running" && (
-        <div className="grid gap-2 sm:flex sm:flex-wrap">
-          <button type="button" className={`btn ${broken ? "btn-primary" : "btn-quiet"}`} disabled={busy} onClick={() => act("refund", (state, at) => requestFailureRefund(state, rental.id, at), returned)}>
-            {label("refund", broken ? "Claim refund" : "Report a problem", "Checking the GPU")}
-          </button>
-          {!broken && (
-            <>
-              <button type="button" className="btn btn-quiet" disabled={busy} onClick={() => setConfirming("end")}>{label("end", "End early", "Ending")}</button>
-              <button type="button" className="btn btn-quiet !border-control border-dashed" disabled={busy} onClick={() => act("break", (state, at) => simulateFault(state, rental.id, at), () => "The GPU is now broken, so you can try the refund.")}>
-                {label("break", "Break this GPU (demo)", "Breaking")}
-              </button>
-            </>
-          )}
-        </div>
+      {rental.provider === "texel" && rental.id && !ended && !over && (
+        <button type="button" className="btn btn-quiet sm:justify-self-start" disabled={busy} onClick={() => setConfirming(true)}>End this rental</button>
       )}
+      {busy && <p role="status" className="flex items-center gap-2 text-muted"><BusyLabel busy working={step}>{null}</BusyLabel></p>}
       <ActionNotice status={status} />
+      {rental.id && <p className="text-sm break-all text-muted">Rental id: {rental.id}. Need help with this GPU? Contact <ExternalLink href={site}>{name}</ExternalLink>.</p>}
 
-      <Modal open={confirming === "end"} title="End this rental early?" onClose={() => setConfirming(null)}>
-        <p>You get back about <strong>{usdg(settle(rental, "ended-early", now).buyer)}</strong> for unused time. The operator keeps the reservation fee and gets their deposit back.</p>
-        <p className="mt-2 text-muted">Save your work first. You will lose access to this GPU.</p>
+      <Modal open={confirming} title="End this rental?" onClose={() => setConfirming(false)}>
+        <p>The GPU stops at once and everything on it is deleted. Copy your work off first.</p>
+        <p className="mt-2 text-muted">Time you did not use stays with your wallet as Texel credits. You can use or refund them at texel.run.</p>
         <div className="mt-5 grid gap-2">
-          <button type="button" className="btn btn-primary" onClick={() => act("end", (state, at) => endEarly(state, rental.id, at), returned)}>End rental</button>
-          <button type="button" className="btn btn-quiet" onClick={() => setConfirming(null)}>Keep it running</button>
-        </div>
-      </Modal>
-      <Modal open={confirming === "cancel"} title="Cancel this reservation?" onClose={() => setConfirming(null)}>
-        <p>You get back the rental price of <strong>{usdg(rental.rentalPrice)}</strong>. The operator keeps the {usdg(rental.reservationFee)} reservation fee and gets their deposit back.</p>
-        <div className="mt-5 grid gap-2">
-          <button type="button" className="btn btn-primary" onClick={() => act("cancel", (state, at) => cancelReservation(state, rental.id, at), returned)}>Cancel reservation</button>
-          <button type="button" className="btn btn-quiet" onClick={() => setConfirming(null)}>Keep it</button>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => {
+              setConfirming(false);
+              act("Ending", async () => {
+                await endTexel(rental);
+                await live.refresh();
+                return "This rental has ended.";
+              });
+            }}
+          >
+            End rental
+          </button>
+          <button type="button" className="btn btn-quiet" onClick={() => setConfirming(false)}>Keep it running</button>
         </div>
       </Modal>
     </article>
   );
 }
 
-const CLOSED_REASON: Record<NonNullable<Rental["settlement"]>["reason"], string> = {
-  completed: "Finished on time",
-  "ended-early": "You ended it early",
-  "failed-health-check": "Did not pass its health check",
-  "failed-while-running": "The GPU stopped working",
-  "reservation-cancelled": "You cancelled the reservation",
-  "reservation-expired": "The reservation ran out",
-};
+function EscrowCard({ rental, account, refresh }: { rental: EscrowRental; account: Address; refresh: () => Promise<void> }) {
+  const now = useNow();
+  const { status, busy, run } = useAction();
+  const renting = rental.renter === account;
+  const forgotten = rental.state === "Active" && now > rental.startedAt + SETTLE_TIMEOUT_MS;
+  const act = (action: Parameters<typeof leaveEscrow>[1], done: string) =>
+    void run(async () => {
+      await leaveEscrow(account, action);
+      await refresh();
+      return done;
+    });
+  return (
+    <article className="panel grid gap-4 p-4 sm:p-6" aria-label={`Escrow rental ${rental.id.slice(0, 10)}`}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <h3 className="text-lg font-bold">{renting ? "You are renting" : "You are the operator"}</h3>
+        <span className="pill">{rental.state}</span>
+      </div>
+      <Facts
+        facts={[
+          ["Locked payment", usdg(fromUnits(rental.usdgAmount))],
+          ["Operator's deposit", usdg(fromUnits(rental.operatorBond))],
+          [renting ? "Operator" : "Renter", shortAddress(renting ? rental.operator : rental.renter)],
+        ]}
+      />
+      {rental.state === "Reserved" && <p className="text-muted">{rental.holdExpiry > now ? `Held for ${duration(rental.holdExpiry - now)}.` : "The hold has run out."} The full payment can be returned until the GPU starts.</p>}
+      <div className="grid gap-2 empty:hidden sm:flex">
+        {(rental.state === "Reserved" || forgotten) && <button type="button" className="btn btn-quiet" disabled={busy} onClick={() => act({ kind: "refund", id: rental.id }, "The payment was returned.")}>Return the payment</button>}
+        {rental.state === "Active" && renting && <button type="button" className="btn btn-quiet" disabled={busy} onClick={() => act({ kind: "release", id: rental.id, amount: rental.usdgAmount }, "The operator was paid in full.")}>Finish and pay in full</button>}
+      </div>
+      {busy && <p role="status" className="flex items-center gap-2 text-muted"><BusyLabel busy working="Check your wallet">{null}</BusyLabel></p>}
+      <ActionNotice status={status} />
+    </article>
+  );
+}
+
+function EscrowSection({ account }: { account: Address }) {
+  const read = useCallback(() => readEscrow(account), [account]);
+  const { data, failed, refresh } = useLive(read, account, 60_000);
+  const { status, busy, run } = useAction();
+  return (
+    <section aria-labelledby="escrow-heading">
+      <h2 id="escrow-heading" className="mb-4 text-2xl font-bold">Escrow rentals</h2>
+      <div className="grid gap-4">
+        {!data && (failed ? <Notice tone="warn">Your escrow rentals are not available right now. This page keeps trying.</Notice> : <PageLoading />)}
+        {data && data.available > 0n && (
+          <div className="panel grid gap-3 p-4 sm:p-6">
+            <p><strong>{usdg(fromUnits(data.available))}</strong> is yours to withdraw from the escrow contract.</p>
+            <button
+              type="button"
+              className="btn btn-primary sm:justify-self-start"
+              disabled={busy}
+              onClick={() =>
+                void run(async () => {
+                  await leaveEscrow(account, { kind: "withdraw", amount: data.available });
+                  await refresh();
+                  return "The USDG is in your wallet.";
+                })
+              }
+            >
+              <BusyLabel busy={busy} working="Check your wallet">Withdraw</BusyLabel>
+            </button>
+          </div>
+        )}
+        <ActionNotice status={status} />
+        {data?.rentals.map((rental) => <EscrowCard key={rental.id} rental={rental} account={account} refresh={refresh} />)}
+        {data && data.rentals.length === 0 && <div className="panel"><EmptyState title="No escrow rentals">Texel and LATENS take payment directly, so their rentals are listed above. Rentals with operators that use the {robinhoodChain.name} escrow contract appear here.</EmptyState></div>}
+      </div>
+    </section>
+  );
+}
+
+function Wallet({ account }: { account: Address }) {
+  const usdgBalance = useUsdg(account).data;
+  const vault = useVault(account).data;
+  const value = vault && CREDIT_SYMBOLS.reduce((sum, symbol) => sum + fromUnits(vault.credits[symbol].balance) * backingOf(vault.credits[symbol]), 0);
+  return (
+    <aside className="panel-lift p-5 sm:p-6 lg:sticky lg:top-24">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-xl font-bold">Your wallet</h2>
+        <LiveTag />
+      </div>
+      <dl className="mt-3 divide-y divide-line">
+        <Row label="USDG">{usdgBalance === null ? "–" : credits(fromUnits(usdgBalance))}</Row>
+        {VAULT_ADDRESS && CREDIT_SYMBOLS.map((symbol) => <Row key={symbol} label={`${symbol} (${CREDITS[symbol].gpu})`}>{vault ? credits(fromUnits(vault.credits[symbol].balance)) : "–"}</Row>)}
+        {VAULT_ADDRESS && <Row label="Credits at backing" strong>{value === null ? "–" : usd(value)}</Row>}
+      </dl>
+      {VAULT_ADDRESS && <Link href="/trade" className="btn btn-quiet mt-4 w-full">Trade credits</Link>}
+    </aside>
+  );
+}
 
 export function PortfolioView() {
-  const state = useAppState();
-  const now = useNow();
-  const { session, openSignIn } = useAuth();
-  const title = <PageTitle title="My GPUs">Your balances, running GPUs and refunds in one place.</PageTitle>;
-
-  if (!state) return <>{title}<PageLoading /></>;
-  if (!session) {
+  const { address, openWallet } = useAuth();
+  const rentals = useRentals().filter(({ wallet }) => wallet === address);
+  const title = <PageTitle title="My GPUs">Your balances and rentals in one place.</PageTitle>;
+  if (!address) {
     return (
       <>
         {title}
         <div className="panel">
-          <EmptyState title="Sign in to see your GPUs">
-            <p>You can look at every price without an account.</p>
+          <EmptyState title="Connect your wallet to see your GPUs">
+            <p>You can look at every price without one.</p>
             <div className="mt-5 grid gap-2 sm:flex sm:justify-center">
-              <button type="button" className="btn btn-primary" onClick={openSignIn}>Sign in to continue</button>
+              <button type="button" className="btn btn-primary" onClick={openWallet}>Connect Wallet</button>
               <Link href="/gpu" className="btn btn-quiet">See GPU prices</Link>
             </div>
           </EmptyState>
@@ -172,78 +251,29 @@ export function PortfolioView() {
       </>
     );
   }
-
-  const active = state.rentals.filter(({ status }) => status !== "ended" && status !== "refunded");
-  const past = state.rentals.filter(({ status }) => status === "ended" || status === "refunded");
-  const endingSoon = active.filter(({ status, endsAt }) => status === "running" && endsAt !== null && endsAt - now <= EXPIRY_ALERT_MINUTES * 60_000);
-
   return (
     <>
       {title}
-      {endingSoon.length > 0 && (
-        <div className="mb-6 grid gap-2">
-          {endingSoon.map((rental) => (
-            <Notice key={rental.id} tone="warn">Your {CREDITS[rental.credit].gpu} rental ends in {duration((rental.endsAt ?? now) - now)}. Save your work now.</Notice>
-          ))}
-        </div>
-      )}
       <div className="grid items-start gap-8 lg:grid-cols-[1fr_20rem]">
         <div className="grid min-w-0 gap-10">
-          <section aria-labelledby="active-heading">
-            <h2 id="active-heading" className="mb-4 text-2xl font-bold">Active rentals</h2>
+          <section aria-labelledby="rentals-heading">
+            <h2 id="rentals-heading" className="mb-4 text-2xl font-bold">Texel and LATENS rentals</h2>
             <div className="grid gap-4">
-              {active.map((rental) => <RentalCard key={rental.id} rental={rental} />)}
-              {active.length === 0 && (
+              {rentals.map((rental) => <RentalCard key={rental.key} rental={rental} />)}
+              {rentals.length === 0 && (
                 <div className="panel">
-                  <EmptyState title="No active rentals">
-                    <p>When you launch a GPU, its connection details and time left appear here.</p>
-                    <Link href="/gpu" className="btn btn-primary mt-5">Redeem for GPU</Link>
+                  <EmptyState title="No rentals yet">
+                    <p>When you rent a GPU, its connection details and time left appear here.</p>
+                    <Link href="/gpu" className="btn btn-primary mt-5">Rent a GPU</Link>
                   </EmptyState>
                 </div>
               )}
             </div>
+            <p className="mt-3 text-sm text-muted">This list is kept only in this browser. Clearing its data, or using another device, hides these rentals here but does not end them.</p>
           </section>
-          <section aria-labelledby="past-heading">
-            <h2 id="past-heading" className="mb-4 text-2xl font-bold">Past rentals</h2>
-            {past.length === 0 ? (
-              <div className="panel"><EmptyState title="Nothing here yet">Finished and refunded rentals appear here.</EmptyState></div>
-            ) : (
-              <ul className="panel divide-y divide-line">
-                {past.map((rental) => (
-                  <li key={rental.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
-                    <div className="min-w-0">
-                      <p className="font-bold">{CREDITS[rental.credit].gpu} for {hoursLabel(rental.hours)}</p>
-                      <p className="text-sm text-muted">{rental.settlement && CLOSED_REASON[rental.settlement.reason]}. Ordered {timeAgo(rental.createdAt, now).toLowerCase()}</p>
-                      {rental.settlement && rental.settlement.buyer > 0 && <p className="mt-1 text-sm font-semibold">Returned to you: {usdg(rental.settlement.buyer)}</p>}
-                    </div>
-                    <RentalStatusBadge status={rental.status} />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+          {ESCROW_ADDRESS && <EscrowSection key={address} account={address} />}
         </div>
-        <section className="panel-lift p-5 max-lg:order-first sm:p-6" aria-labelledby="balance-heading">
-          <div className="flex items-center justify-between gap-2">
-            <h2 id="balance-heading" className="text-xl font-bold">Total value</h2>
-            <SampleTag />
-          </div>
-          <p className="mt-2 text-4xl font-bold">{usd(portfolioValue(state))}</p>
-          <p className="mt-1 text-sm text-muted">Credits are valued at their backing, before fees.</p>
-          <dl className="mt-4 divide-y divide-line border-t border-line">
-            <Row label="USDG">{usdg(state.balances.usdg)}</Row>
-            {CREDIT_SYMBOLS.map((symbol) => (
-              <Row key={symbol} label={`${symbol} (${CREDITS[symbol].gpu})`}>
-                {credits(state.balances.credits[symbol])}
-                <span className="block text-sm font-medium text-muted">{usd(state.balances.credits[symbol] * backing(state.vaults[symbol]))}</span>
-              </Row>
-            ))}
-          </dl>
-          <div className="mt-4 grid gap-2">
-            <Link href="/gpu" className="btn btn-primary">Redeem for GPU</Link>
-            <Link href="/trade" className="btn btn-quiet">Trade credits</Link>
-          </div>
-        </section>
+        <Wallet account={address} />
       </div>
     </>
   );

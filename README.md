@@ -1,10 +1,21 @@
 # RIPTYDE
 
-Riptyde lets humans and AI agents rent GPUs in one click using dollar-backed compute credits, with escrow deposits that automatically refund you if a GPU fails.
+Riptyde lets people and AI agents rent H100, H200, B200, A100 and L40S GPUs from Texel and LATENS, and pay with USDG or USDG-backed compute credits, on Robinhood Chain (chain ID 4663).
 
-This is a clickable prototype. It is planned for Robinhood Chain (chain ID 4663) and set up only for **Robinhood Chain Testnet (chain ID 46630)**.
+Payments are real. **The contracts have not been audited**, so keep the Vault's limits low until they are.
 
-Everything in it is **sample data**. No real money is involved, and it cannot connect to mainnet. Trades from a connected wallet can use the testnet once you deploy the Vault.
+## How it fits together
+
+| Part | What it does |
+|---|---|
+| `RiptydeVault` | Creates five credits (SURGE, CREST, SWELL, EDDY, DRIFT) for USDG and redeems them. The owner can pause buying, but never redeeming, and cannot take USDG out |
+| `RentalEscrow` | Holds a renter's USDG and an operator's deposit until a rental has an outcome. For operators that agree to use it. Texel and LATENS do not |
+| Texel | Paid with one signed USDG payment (x402). It starts the GPU before it takes the money |
+| LATENS | Paid by locking USDG in LATENS' own escrow contract, which returns it if no GPU arrives within 30 minutes |
+| Website (Vercel) | The pages. Payments go from the visitor's wallet straight to the contract or provider |
+| Backend (Railway) | Live offers, the Texel and LATENS proxies, and the agent API. It never holds money or keys |
+
+`redeemToVendor` only accepts an approved provider, but sends the USDG to the caller, who then pays the provider. Texel and LATENS credit the wallet that pays them, so USDG sent to them by the Vault would be lost.
 
 ## Run it on Windows
 
@@ -18,80 +29,104 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:3000. If PowerShell blocks `npm`, use `npm.cmd` instead.
+Then open http://localhost:3000. If PowerShell blocks `npm`, use `npm.cmd` instead. The pages use live prices and the real network, even on your computer.
 
 ## Check it
 
 | Command | What it does |
 |---|---|
-| `npm test` | Tests the pricing, escrow and refund rules |
+| `npm test` | Tests the API, payment checks, pricing and settings |
 | `npm run typecheck` | Checks the types |
 | `npm run build` | Makes a production build |
 | `npm run build:api` | Builds the standalone backend into `dist-api/` |
-| `npm run test:e2e` | Clicks through every flow in Microsoft Edge, at desktop and phone sizes. Run the build first. |
-
-## Where things are
-
-| Path | Contents |
-|---|---|
-| `src/data/mockData.ts` | All sample data, and every placeholder contract address |
-| `src/lib/math.ts` | Backing, Vault and Uniswap v3 pricing |
-| `src/lib/engine.ts` | Trading, renting, escrow, refunds and pool rules |
-| `src/lib/store.ts` | Saves state in the browser, and stands in for a backend |
-| `src/lib/agentApi.ts`, `src/app/api` | The sample agent API, described on the Docs page |
-| `src/config/site.ts` | The product name and domain. The domain is a placeholder until it is confirmed |
-| `contracts` | The testnet Vault, test USDG and credit tokens, with their tests |
-| `src/lib/vault.ts` | Wallet trading on the testnet Vault |
-| `src/lib/agentAuth.ts` | Works out which agent is calling |
-| `src/server` | The same agent API as a standalone backend for Railway |
-| `src/lib/testnet.ts` | The testnet settings, the only network defined |
-| `src/components/views` | The page screens |
-| `public/logo.svg`, `public/logo-icon.svg` | The full logo and the icon |
-
-## Trade from a real wallet on the testnet
-
-Connected wallets trade sample balances until a Vault is deployed. To switch on real testnet trades:
-
-1. Add a little test ETH on Robinhood Chain Testnet to your browser wallet.
-2. In PowerShell, run `npm run build`, then `npm run deploy:page`.
-3. Open http://localhost:3001/deploy in the browser that has your wallet, and approve the one transaction.
-   Never set `SHOW_DEPLOY_PAGE` on Vercel. It switches this page on, and it belongs on your own computer only.
-4. On Vercel, add the address it shows as `NEXT_PUBLIC_VAULT_ADDRESS`, then redeploy.
-
-The Vault refuses to deploy on any chain except 46630. It has no owner, uses its own free test USDG, and has not been audited. Trades go through the Vault only, because there is no Uniswap pool on the testnet. Rentals, liquidity and My GPUs still use sample data.
+| `npm run test:e2e` | Clicks through the pages in Microsoft Edge. Run the build first |
+| `forge test` in `contracts` | Tests both contracts. Needs [Foundry](https://getfoundry.sh) |
 
 After changing a contract, run `forge test` and `forge build` in `contracts`, then `npm run contracts:export`.
 
+## Deploy the contracts
+
+Use a folder with a short path, such as `C:\riptyde`. Windows limits path lengths, and Foundry stops in very deep folders. Your deploying wallet needs a little ETH on Robinhood Chain and becomes the owner of both contracts.
+
+**With your browser wallet.** Run `npm run build`, then `npm run deploy:page`, and open http://localhost:3001/deploy. Approve the four transactions, then copy the settings it shows. Never set `SHOW_DEPLOY_PAGE` on Vercel.
+
+**With Foundry.** Run `npm install` first. Then in PowerShell, from the `contracts` folder:
+
+```powershell
+$env:Path += ";$HOME\.foundry\bin"
+```
+
+```powershell
+cast wallet import riptyde-deployer --interactive
+```
+
+```powershell
+$env:USDG_ADDRESS = "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168"
+$env:TEXEL_VENDOR = "0x0F9Ca8534Fe3E2282d3E483861319381219445f0"
+$env:LATENS_VENDOR = "0x4a1E1fa45ad73CFD51850cEE668C80FdD68E6a81"
+$env:ARBITER_ADDRESS = "0xYourArbiterWallet"
+```
+
+Rehearse it first. This sends nothing:
+
+```powershell
+forge script script/DeployMainnet.s.sol:DeployMainnet --rpc-url https://rpc.mainnet.chain.robinhood.com --account riptyde-deployer
+```
+
+Then deploy for real by adding `--broadcast --slow` to the same command. It prints the addresses as settings to copy. Optional: `MAX_MINT_USDG` (500) and `MAX_VAULT_USDG` (10000) set the starting limits in whole USDG.
+
+The arbiter confirms and settles escrow rentals. Use a different wallet from the owner, and a multisig for both if you can.
+
 ## Put it online
 
-The backend goes on Railway and the website on Vercel. Both deploy from this repository.
+Both deploy from this repository. Deploy the backend first, because the website needs its address.
 
 | | Railway (backend) | Vercel (website) |
 |---|---|---|
 | Build command | `npm run build:api` | Default (`next build`) |
 | Start command | `npm run start:api` | None |
 | Health check path | `/health` | None |
-| Variables | Optional: `AGENT_API_KEYS`. Railway sets `PORT`. | `BACKEND_URL` = the Railway address, starting with `https://` |
 
-Deploy the backend first, because the website needs its address. Redeploy the website after changing `BACKEND_URL`. The website sends `/api/v1` requests to the backend. Without `BACKEND_URL`, the website answers them from its own memory. That is fine on your computer, but Vercel does not share memory between requests, so agent rentals can disappear. The website logs a warning when this happens in production.
+| Setting | Where | Value |
+|---|---|---|
+| `ALLOWED_ORIGINS` | Railway | Your website's address, such as `https://your-site.vercel.app`. Other websites are refused |
+| `AGENT_API_KEYS` | Railway | The keys agents must send, separated by commas |
+| `BACKEND_URL` | Vercel | The Railway address, starting with `https://` |
+| `NEXT_PUBLIC_VAULT_ADDRESS` | Vercel | From the deployment |
+| `NEXT_PUBLIC_ESCROW_ADDRESS` | Vercel | From the deployment |
+| `NEXT_PUBLIC_USDG_ADDRESS` | Vercel | `0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168` |
+| `NEXT_PUBLIC_RPC_URL` | Vercel | `https://rpc.mainnet.chain.robinhood.com`, or your own |
+| `NEXT_PUBLIC_DEPLOY_BLOCK` | Vercel | Optional. The block the Vault was deployed in |
 
-Set `AGENT_API_KEYS` on Railway to limit the agent API to approved keys, separated by commas. Agents send one as `Authorization: Bearer <key>` or `X-Agent-Key`. Each key can only see and change its own rentals. Without `AGENT_API_KEYS` the API is an open demo: any made-up key works, and requests without a key share the same rentals. Never commit real keys.
+Redeploy the website after changing a setting. Run one copy of the backend only: it remembers agent orders in memory, which clears when it restarts.
 
-The backend keeps sample rentals in memory, so they clear when it restarts. Run one copy of it only. The pages keep their own sample data in each visitor's browser.
+## API
 
-## Connecting real services later
+| Address | What it does |
+|---|---|
+| `GET /api/v1/gpu/offers` | Live GPUs. Optional: `provider=texel`, `latens` or `all`, and `sku` |
+| `POST /api/v1/gpu/rent` | Returns the provider's 402 payment request, then starts the GPU once it is paid. Needs an agent key and an `Idempotency-Key` |
+| `GET /api/v1/gpu/rentals/{id}` | The live state of a rental made with the same key |
+| `POST /api/v1/gpu/rentals/{id}/end` | Ends a Texel rental |
+| `/api/texel/*`, `/api/latens/*` | Texel's and LATENS' public APIs. `GET` and `POST` only. Cookies and `Authorization` are never passed on |
+| `GET /health` | On the backend, says it is running |
 
-1. Replace the exports in `src/data/mockData.ts` with contract reads and API responses.
-2. Replace `perform` in `src/lib/store.ts` with real transactions and requests.
-3. Replace the simulated sign-in in `src/components/auth.tsx`.
+The Docs page explains how an agent pays.
 
-The screens read everything through those files.
+## Where things are
 
-## Values that are not final
-
-These are samples: the 2% reservation fee, the 30-minute hold, the 250 USDG pool threshold, and every price, operator and balance.
+| Path | Contents |
+|---|---|
+| `src/config/network.ts` | The network, contract addresses and provider addresses |
+| `src/config/site.ts` | The product name and domain. The domain is a placeholder until it is confirmed |
+| `src/server` | The API, shared by the website and the standalone backend |
+| `src/lib/payments.ts` | Checks every payment request before anyone pays it |
+| `src/lib/launch.ts` | Pays for and starts a GPU from the browser |
+| `src/lib/vault.ts`, `src/lib/activity.ts` | Trading, and reading onchain history |
+| `src/components/views` | The page screens |
+| `contracts` | Both contracts, their tests and the deploy script |
 
 ## Safety
 
-- Never put a private key in this project. It does not need one.
-- `.env` files are ignored by Git. `.env.example` lists the optional settings.
+- Never put a private key in this project, on Vercel or on Railway. Nothing needs one.
+- `.env` files are ignored by Git. `.env.example` lists every setting.

@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   applicationName: SITE.wordmark,
   title: { default: `${SITE.wordmark} | GPU credits and rentals`, template: `%s | ${SITE.wordmark}` },
-  description: "A prototype that lets humans and AI agents rent GPUs in one click using dollar-backed compute credits. All prices, operators and balances are sample data.",
+  description: "Rent H100, H200, B200, A100 and L40S GPUs from Texel and LATENS on Robinhood Chain, and pay with USDG or USDG-backed compute credits. For people and AI agents.",
 };
 
 export const viewport: Viewport = { themeColor: "#FFFFFF" };

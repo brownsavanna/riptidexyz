@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useId, useRef, type ReactNode } from "react";
-import { CREDITS } from "@/data/mockData";
-import { CREDIT_SYMBOLS, type CreditSymbol } from "@/lib/types";
+import { PROVIDERS, type ProviderId } from "@/config/network";
+import { CREDITS, CREDIT_SYMBOLS, type CreditSymbol } from "@/data/credits";
 import type { ActionStatus } from "@/lib/store";
 
 const ICONS = {
@@ -24,8 +24,22 @@ export function Icon({ name, className = "size-5" }: { name: keyof typeof ICONS;
   );
 }
 
-export function SampleTag() {
-  return <span className="inline-block rounded-full border border-line bg-surface px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap text-muted">Sample data</span>;
+/** Marks numbers that are read from the network or a provider while the page is open. */
+export function LiveTag({ children = "Live" }: { children?: ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap text-muted">
+      <span className="size-1.5 rounded-full bg-good" aria-hidden="true" />
+      {children}
+    </span>
+  );
+}
+
+export function ProviderBadge({ provider }: { provider: ProviderId }) {
+  return <span className={`rounded-full px-2.5 py-0.5 text-sm font-semibold whitespace-nowrap ${provider === "texel" ? "bg-blush text-blush-ink" : "bg-sunken text-ink"}`}>{PROVIDERS[provider].name}</span>;
+}
+
+export function ExternalLink({ href, children, className = "underline" }: { href: string; children: ReactNode; className?: string }) {
+  return <a href={href} target="_blank" rel="noreferrer" className={className}>{children}</a>;
 }
 
 export function PageTitle({ title, children }: { title: string; children: ReactNode }) {
@@ -71,7 +85,7 @@ export function BusyLabel({ busy, working, children }: { busy: boolean; working:
 export function PageLoading() {
   return (
     <div role="status" className="grid gap-4">
-      <span className="sr-only">Loading sample data</span>
+      <span className="sr-only">Loading</span>
       <div className="h-64 animate-pulse rounded-3xl bg-sunken" />
       <div className="h-40 animate-pulse rounded-2xl bg-sunken" />
     </div>
