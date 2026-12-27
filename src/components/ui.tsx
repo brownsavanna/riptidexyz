@@ -25,13 +25,13 @@ export function Icon({ name, className = "size-5" }: { name: keyof typeof ICONS;
 }
 
 export function SampleTag() {
-  return <span className="inline-block rounded border border-control px-1.5 py-0.5 text-xs font-semibold whitespace-nowrap text-muted">Sample data</span>;
+  return <span className="inline-block rounded-full border border-line bg-surface px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap text-muted">Sample data</span>;
 }
 
 export function PageTitle({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="mb-8 max-w-3xl">
-      <h1 className="text-4xl leading-[1.05] font-extrabold sm:text-5xl">{title}</h1>
+    <div className="mb-10 max-w-3xl">
+      <h1 className="text-4xl leading-[1.05] font-bold sm:text-5xl">{title}</h1>
       <p className="mt-4 text-lg leading-relaxed text-muted">{children}</p>
     </div>
   );
@@ -45,7 +45,7 @@ const TONES = {
 
 export function Notice({ tone, children }: { tone: keyof typeof TONES; children: ReactNode }) {
   return (
-    <div className={`flex items-start gap-3 rounded-md px-4 py-3 font-medium ${TONES[tone].style}`} role={tone === "bad" ? "alert" : "status"}>
+    <div className={`flex items-start gap-3 rounded-2xl px-4 py-3 font-medium ${TONES[tone].style}`} role={tone === "bad" ? "alert" : "status"}>
       <Icon name={TONES[tone].icon} className="mt-0.5 size-5" />
       <div className="min-w-0 flex-1 break-words">{children}</div>
     </div>
@@ -72,8 +72,8 @@ export function PageLoading() {
   return (
     <div role="status" className="grid gap-4">
       <span className="sr-only">Loading sample data</span>
-      <div className="h-64 animate-pulse rounded-lg bg-sunken" />
-      <div className="h-40 animate-pulse rounded-lg bg-sunken" />
+      <div className="h-64 animate-pulse rounded-3xl bg-sunken" />
+      <div className="h-40 animate-pulse rounded-2xl bg-sunken" />
     </div>
   );
 }
@@ -121,9 +121,9 @@ export function Choices<T extends string>(props: { legend: string; hideLegend?: 
 const CREDIT_OPTIONS = CREDIT_SYMBOLS.map((symbol) => ({
   value: symbol,
   label: (
-    <span className="leading-tight">
+    <span className="tile leading-tight">
       <span className="block">{symbol}</span>
-      <span className="block text-sm font-medium opacity-80">{CREDITS[symbol].gpu}</span>
+      <span className="block text-sm font-medium">{CREDITS[symbol].gpu}</span>
     </span>
   ),
 }));
@@ -142,9 +142,9 @@ export function Modal({ open, title, onClose, children }: { open: boolean; title
     if (!open && dialog.open) dialog.close();
   }, [open]);
   return (
-    <dialog ref={ref} aria-labelledby={titleId} onClose={onClose} className="m-auto w-[calc(100%-2rem)] max-w-md rounded-lg border border-line bg-surface p-0 text-ink">
+    <dialog ref={ref} aria-labelledby={titleId} onClose={onClose} className="m-auto w-[calc(100%-2rem)] max-w-md rounded-3xl border border-line bg-surface p-0 text-ink">
       {open && (
-        <div className="p-5 sm:p-6">
+        <div className="p-5 sm:p-7">
           <div className="mb-4 flex items-start justify-between gap-4">
             <h2 id={titleId} className="text-2xl font-bold">
               {title}

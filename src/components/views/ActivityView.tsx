@@ -40,7 +40,7 @@ export function ActivityView() {
             </select>
           </label>
           <label className="flex min-h-11 items-center gap-3 font-semibold">
-            <input type="checkbox" className="size-5 accent-coral" checked={mineOnly} onChange={(event) => setMineOnly(event.target.checked)} />
+            <input type="checkbox" className="size-5 accent-brand" checked={mineOnly} onChange={(event) => setMineOnly(event.target.checked)} />
             Only my activity
           </label>
         </div>
@@ -65,7 +65,7 @@ export function ActivityView() {
                     <span className="font-bold">{TYPE_LABELS[item.type]}</span>
                     <span className="min-w-0 max-sm:order-last max-sm:col-span-2">
                       <span className="font-semibold">{item.credit}</span> <span className="text-muted">{item.detail}</span>
-                      {item.mine && <span className="ml-2 rounded bg-ink px-1.5 py-0.5 text-xs font-bold text-page">You</span>}
+                      {item.mine && <span className="ml-2 pill">You</span>}
                     </span>
                     <span className="text-right font-semibold">
                       {usdg(item.usdg)}

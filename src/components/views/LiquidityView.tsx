@@ -25,10 +25,10 @@ function PoolRow({ credit, vault }: { credit: CreditSymbol; vault: Vault }) {
   };
 
   return (
-    <li className="grid gap-5 p-4 sm:p-6">
+    <li className="grid gap-5 p-4 sm:p-7">
       <div className="grid items-center gap-5 md:grid-cols-[9rem_1fr_1fr_11rem]">
         <div>
-          <h2 className="text-xl font-extrabold">{credit}</h2>
+          <h2 className="text-xl font-bold">{credit}</h2>
           <p className="text-muted">{CREDITS[credit].gpu}</p>
         </div>
         <div>
@@ -36,8 +36,8 @@ function PoolRow({ credit, vault }: { credit: CreditSymbol; vault: Vault }) {
             <span className="text-sm text-muted">Waiting to be added</span>
             <span className="font-bold">{usd(vault.feesAccrued)} of {usd(SEED_THRESHOLD, 0)}</span>
           </div>
-          <div className="h-3 overflow-hidden rounded-full border border-control bg-sunken" role="progressbar" aria-label={`${credit} progress to the amount needed`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)}>
-            <div className="h-full bg-chart transition-[width] duration-500" style={{ width: `${progress}%` }} />
+          <div className="h-3 overflow-hidden rounded-full bg-blush" role="progressbar" aria-label={`${credit} progress to the amount needed`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)}>
+            <div className="h-full rounded-full bg-accent transition-[width] duration-500" style={{ width: `${progress}%` }} />
           </div>
         </div>
         <dl className="grid grid-cols-2 gap-4">

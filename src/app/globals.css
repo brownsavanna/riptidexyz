@@ -3,78 +3,111 @@
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 :root {
-  --page: #e9f5f1;
+  --page: #ffffff;
   --surface: #ffffff;
-  --sunken: #dcece7;
-  --ink: #032a31;
-  --muted: #3b5f66;
-  --line: #bdd5d0;
-  --control: #5f8288;
-  --chart: #0b7a84;
-  --good: #17683f;
-  --good-soft: #d6efdf;
-  --warn: #7a4d00;
-  --warn-soft: #fbeccb;
-  --bad: #a3261a;
-  --bad-soft: #fde2dc;
+  --raised: #fffbfd;
+  --sunken: #fdf4f8;
+  --blush: #fce7f3;
+  /* Darker than #db2777, which is too faint to read on blush (3.9:1). This is 5.1:1. */
+  --blush-ink: #be185d;
+  --ink: #181116;
+  --muted: #6b5b65;
+  --line: #f3dce7;
+  --control: #e8bdd1;
+  --accent: #e11d74;
+  --cta: #3b0a26;
+  --cta-hover: #5a1039;
+  --cta-ink: #ffffff;
+  --bar: rgb(255 255 255 / 0.9);
+  --good: #047857;
+  --good-soft: #ecfdf5;
+  --warn: #8a4b00;
+  --warn-soft: #fff5e2;
+  --bad: #b42318;
+  --bad-soft: #fef0ee;
+  --lift: 0 12px 32px rgb(225 29 116 / 0.06);
+  --float: 0 8px 30px rgb(225 29 116 / 0.06);
+  --glow:
+    radial-gradient(48rem 26rem at 78% -4rem, #ffd1e6 0%, rgb(255 209 230 / 0) 70%), radial-gradient(44rem 30rem at 12% -8rem, #ffe4f0 0%, rgb(255 228 240 / 0) 72%),
+    radial-gradient(60rem 34rem at 50% 6rem, rgb(252 231 243 / 0.6) 0%, rgb(252 231 243 / 0) 70%);
   color-scheme: light;
 }
 
 [data-theme="dark"] {
-  --page: #032a31;
-  --surface: #053b44;
-  --sunken: #02222a;
-  --ink: #e9f5f1;
-  --muted: #a5c6c5;
-  --line: #1d5963;
-  --control: #6f9ba0;
-  --chart: #6fd0c8;
-  --good: #8fe0b2;
-  --good-soft: #0b4a3a;
-  --warn: #f5cd7c;
-  --warn-soft: #443a14;
-  --bad: #ffb5a5;
-  --bad-soft: #4c2a26;
+  --page: #140b10;
+  --surface: #1d1118;
+  --raised: #24151d;
+  --sunken: #2a1822;
+  --blush: #43152d;
+  --blush-ink: #f9a8d4;
+  --ink: #fdf2f8;
+  --muted: #cbb5c1;
+  --line: #3b2331;
+  --control: #6a3f56;
+  --accent: #f472b6;
+  --cta: #fce7f3;
+  --cta-hover: #ffffff;
+  --cta-ink: #3b0a26;
+  --bar: rgb(29 17 24 / 0.9);
+  --good: #86e5b9;
+  --good-soft: #0f3326;
+  --warn: #f7cf86;
+  --warn-soft: #3d2b10;
+  --bad: #ffb4a8;
+  --bad-soft: #4a1d1a;
+  --lift: 0 12px 32px rgb(0 0 0 / 0.35);
+  --float: 0 8px 30px rgb(0 0 0 / 0.4);
+  --glow: radial-gradient(48rem 26rem at 78% -6rem, rgb(225 29 116 / 0.2) 0%, rgb(225 29 116 / 0) 70%), radial-gradient(44rem 28rem at 12% -8rem, rgb(244 114 182 / 0.12) 0%, rgb(244 114 182 / 0) 72%);
   color-scheme: dark;
 }
 
 @theme inline {
   --color-page: var(--page);
   --color-surface: var(--surface);
+  --color-raised: var(--raised);
   --color-sunken: var(--sunken);
+  --color-blush: var(--blush);
+  --color-blush-ink: var(--blush-ink);
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-line: var(--line);
   --color-control: var(--control);
-  --color-chart: var(--chart);
+  --color-accent: var(--accent);
+  --color-cta: var(--cta);
+  --color-cta-hover: var(--cta-hover);
+  --color-cta-ink: var(--cta-ink);
+  --color-bar: var(--bar);
   --color-good: var(--good);
   --color-good-soft: var(--good-soft);
   --color-warn: var(--warn);
   --color-warn-soft: var(--warn-soft);
   --color-bad: var(--bad);
   --color-bad-soft: var(--bad-soft);
-  --color-deep: #053b44;
-  --color-dark: #032a31;
-  --color-foam: #e9f5f1;
-  --color-coral: #ff5a3c;
+  --color-brand: #e11d74;
+  --color-brand-hover: #be185d;
+  --color-petal: #f45b84;
+  --shadow-lift: var(--lift);
+  --shadow-float: var(--float);
   --font-sans: var(--font-archivo), system-ui, sans-serif;
 }
 
 @layer base {
   html {
     scroll-behavior: smooth;
-    scroll-padding-top: 5.5rem;
+    scroll-padding-top: 6.5rem;
   }
   body {
-    background: var(--page);
+    background: var(--glow) no-repeat top / 100% 46rem var(--page);
     color: var(--ink);
     font-variant-numeric: tabular-nums;
   }
   h1,
   h2 {
-    font-stretch: 112%;
-    letter-spacing: -0.015em;
+    letter-spacing: -0.03em;
     text-wrap: balance;
+  }
+  h3 {
+    letter-spacing: -0.015em;
   }
   button:not(:disabled),
   label:has(input:not(:disabled)),
@@ -82,36 +115,81 @@
     cursor: pointer;
   }
   :focus-visible {
-    outline: 3px solid var(--color-coral);
+    outline: 3px solid var(--accent);
     outline-offset: 2px;
   }
   dialog::backdrop {
-    background: rgb(2 34 42 / 0.7);
+    background: rgb(59 10 38 / 0.45);
   }
 }
 
 @layer components {
   .panel {
-    @apply rounded-lg border border-line bg-surface;
+    @apply rounded-2xl border border-line bg-surface;
+  }
+  /* The one main thing to use on a page. */
+  .panel-lift {
+    @apply rounded-3xl border border-line bg-surface shadow-lift;
   }
   .btn {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-4 py-2 text-center font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 py-2 text-center font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-primary {
-    @apply bg-coral text-dark enabled:hover:bg-[#ff7359];
+    @apply bg-brand text-white enabled:hover:bg-brand-hover [a]:hover:bg-brand-hover;
   }
   .btn-quiet {
-    @apply border border-control bg-transparent text-ink enabled:hover:bg-sunken;
+    @apply border border-line bg-surface text-ink enabled:hover:border-control enabled:hover:bg-sunken [a]:hover:border-control [a]:hover:bg-sunken;
+  }
+  .btn-soft {
+    @apply bg-blush text-blush-ink hover:bg-line dark:hover:bg-control;
+  }
+  .btn-dark {
+    @apply bg-cta text-cta-ink hover:bg-cta-hover;
+  }
+  .btn-quiet[aria-pressed="true"] {
+    @apply border-accent bg-blush text-blush-ink;
+  }
+  .pill {
+    @apply inline-block rounded-full bg-blush px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap text-blush-ink;
   }
   .input {
-    @apply min-h-11 w-full rounded-md border border-control bg-surface px-3 text-base text-ink placeholder:text-muted aria-invalid:border-bad;
+    @apply min-h-11 w-full rounded-2xl border border-control bg-surface px-4 text-base text-ink placeholder:text-muted aria-invalid:border-bad;
   }
   .choice {
-    @apply flex min-h-11 items-center justify-center rounded-md border border-control px-3 py-2 text-center font-semibold hover:bg-sunken has-checked:border-ink has-checked:bg-ink has-checked:text-page has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-coral;
+    @apply flex min-h-11 items-center justify-center rounded-full border border-line bg-surface px-3 py-2 text-center font-semibold transition-colors hover:border-control hover:bg-sunken has-checked:border-accent has-checked:bg-blush has-checked:text-blush-ink has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent;
+  }
+  .choice:has(.tile) {
+    @apply rounded-2xl;
   }
   .text-link {
-    @apply font-semibold underline decoration-coral decoration-2 underline-offset-4;
+    @apply font-semibold underline decoration-accent decoration-2 underline-offset-4;
   }
+}
+
+/* The home page illustration. Every part rests in its normal place, so it also looks right with motion switched off. */
+@keyframes conveyor {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+@keyframes breathe {
+  50% {
+    opacity: 0.45;
+  }
+}
+@keyframes hover-up {
+  50% {
+    transform: translateY(-5px);
+  }
+}
+.anim-conveyor {
+  animation: conveyor 2.4s linear infinite;
+}
+.anim-breathe {
+  animation: breathe 2.8s ease-in-out infinite;
+}
+.anim-hover {
+  animation: hover-up 5s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

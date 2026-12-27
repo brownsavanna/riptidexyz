@@ -78,6 +78,36 @@ function useWallets(): readonly Connector[] {
   return typeof window !== "undefined" && "ethereum" in window ? all : NO_CONNECTORS;
 }
 
+const isPhone = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1);
+
+/** Phone browsers have no wallet extensions, so the page has to be opened inside the wallet app, where connecting works as usual. */
+function PhoneWallets() {
+  const [copied, setCopied] = useState<"yes" | "failed" | null>(null);
+  const page = `${window.location.host}${window.location.pathname}`;
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(`https://${page}`);
+      setCopied("yes");
+    } catch {
+      setCopied("failed");
+    }
+  };
+  return (
+    <div className="grid gap-3">
+      <div role="status" className="grid gap-2 rounded-2xl bg-sunken p-4">
+        <p className="font-bold">No wallet was found in this browser.</p>
+        <p className="text-muted">On a phone, wallets connect inside their own app. Open this page there, then press Connect Wallet again.</p>
+      </div>
+      {/* Format from https://docs.metamask.io, "Use deeplinks". */}
+      <a href={`https://link.metamask.io/dapp/${page}`} className="btn btn-dark min-h-12 w-full">Open in MetaMask</a>
+      <button type="button" className="btn btn-quiet w-full" onClick={() => void copy()}>{copied === "yes" ? "Link copied" : "Copy link for another wallet"}</button>
+      <p role="status" className="text-sm text-muted">
+        {copied === "yes" ? "Paste it into the browser inside your wallet app." : copied === "failed" ? <>Type this into the browser inside your wallet app: <span className="font-semibold break-all text-ink select-all">{page}</span></> : "Another wallet app works too, if it has its own browser and lets you add a network."}
+      </p>
+    </div>
+  );
+}
+
 function WalletForm({ onDone, onOtherWays }: { onDone: () => void; onOtherWays: () => void }) {
   const { status, busy, run } = useAction();
   const [active, setActive] = useState("");
@@ -109,10 +139,12 @@ function WalletForm({ onDone, onOtherWays }: { onDone: () => void; onOtherWays: 
             ))}
           </div>
         </>
+      ) : isPhone() ? (
+        <PhoneWallets />
       ) : (
-        <div role="status" className="grid gap-2 rounded-md bg-sunken p-4">
+        <div role="status" className="grid gap-2 rounded-2xl bg-sunken p-4">
           <p className="font-bold">No wallet was found in this browser.</p>
-          <p className="text-muted">On a computer, install a wallet extension such as MetaMask, then refresh this page. On a phone, open this page in your wallet app&apos;s own browser.</p>
+          <p className="text-muted">Install a wallet extension such as MetaMask, then refresh this page.</p>
         </div>
       )}
       <ActionNotice status={status} />
@@ -166,8 +198,8 @@ function SignInForm({ onDone, onWallet }: { onDone: () => void; onWallet: () => 
         </button>
       </form>
       <div className="grid gap-2 border-t border-line pt-4">
-        <button type="button" className="btn btn-quiet w-full" disabled={busy} onClick={onWallet}>
-          Connect wallet
+        <button type="button" className="btn btn-dark w-full" disabled={busy} onClick={onWallet}>
+          Connect Wallet
         </button>
         <button type="button" className="btn btn-quiet w-full" disabled={busy} onClick={() => signIn("sample", simulated(SAMPLE_ACCOUNT_LABEL))}>
           <BusyLabel busy={busy && active === "sample"} working="Signing in">Use the sample account</BusyLabel>
@@ -193,7 +225,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return (
     <AuthContext value={value}>
       {children}
-      <Modal open={dialog !== null} title={dialog === "wallet" ? "Connect wallet" : "Sign in"} onClose={close}>
+      <Modal open={dialog !== null} title={dialog === "wallet" ? "Connect Wallet" : "Sign in"} onClose={close}>
         {dialog === "wallet" ? <WalletForm onDone={close} onOtherWays={openSignIn} /> : <SignInForm onDone={close} onWallet={openWallet} />}
       </Modal>
     </AuthContext>

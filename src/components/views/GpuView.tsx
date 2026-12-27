@@ -104,7 +104,7 @@ export function GpuView({ initialCredit }: { initialCredit: CreditSymbol }) {
           submit();
         }}
       >
-        <div className="panel grid min-w-0 gap-8 p-4 sm:p-6">
+        <div className="panel grid min-w-0 gap-8 p-4 sm:p-8">
           <div>
             <Choices legend="How do you want to pay?" options={PAYMENTS} value={payWith} onChange={(value) => change(() => setPayWith(value))} />
             <p className="mt-2 text-muted">
@@ -122,7 +122,7 @@ export function GpuView({ initialCredit }: { initialCredit: CreditSymbol }) {
             <div className="grid grid-cols-4 gap-2 sm:grid-cols-[8rem_repeat(4,1fr)]">
               <input id="hours" className="input col-span-4 text-lg font-bold sm:col-span-1" inputMode="numeric" autoComplete="off" value={hoursText} aria-invalid={!hoursValid} aria-describedby="hours-problem" onChange={(event) => change(() => setHoursText(event.target.value.trim()))} />
               {HOUR_PRESETS.map((preset) => (
-                <button key={preset} type="button" aria-pressed={hours === preset} className="btn btn-quiet !px-1 aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-page" onClick={() => change(() => setHoursText(String(preset)))}>
+                <button key={preset} type="button" aria-pressed={hours === preset} className="btn btn-quiet !px-1" onClick={() => change(() => setHoursText(String(preset)))}>
                   {preset} h
                 </button>
               ))}
@@ -145,9 +145,9 @@ export function GpuView({ initialCredit }: { initialCredit: CreditSymbol }) {
             </label>
             <div className="grid gap-2">
               {offers.map(({ operator, price: offerPrice }) => (
-                <label key={operator.id} className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-md border border-control p-4 hover:bg-sunken has-checked:border-ink has-checked:bg-sunken has-checked:ring-1 has-checked:ring-ink has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-coral sm:grid-cols-[1.6fr_1fr_1fr_1fr]">
+                <label key={operator.id} className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-2xl border border-line p-4 transition-colors hover:border-control hover:bg-raised has-checked:border-accent has-checked:bg-raised has-checked:ring-1 has-checked:ring-accent has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent sm:grid-cols-[1.6fr_1fr_1fr_1fr]">
                   <span className="col-span-2 flex items-center gap-3 sm:col-span-1">
-                    <input type="radio" name="operator" className="size-5 shrink-0 accent-coral" checked={offer?.operator.id === operator.id} onChange={() => change(() => setChosenOperator(operator.id))} />
+                    <input type="radio" name="operator" className="size-5 shrink-0 accent-brand" checked={offer?.operator.id === operator.id} onChange={() => change(() => setChosenOperator(operator.id))} />
                     <span>
                       <span className="block font-bold">{operator.name}</span>
                       <span className="block text-sm text-muted">{operator.region}</span>
@@ -182,7 +182,7 @@ export function GpuView({ initialCredit }: { initialCredit: CreditSymbol }) {
           </div>
         </div>
 
-        <aside className="panel grid gap-4 p-4 sm:p-6 lg:sticky lg:top-20">
+        <aside className="panel-lift grid gap-4 p-4 sm:p-7 lg:sticky lg:top-24">
           <h2 className="text-2xl font-bold">{redeeming ? "Your redemption" : "Your total"}</h2>
           {offer && price && hoursValid ? (
             <>
@@ -191,9 +191,9 @@ export function GpuView({ initialCredit }: { initialCredit: CreditSymbol }) {
                 <Row label={`Reservation fee (${percent(RESERVATION_FEE_RATE * 100)})`}>{usdg(price.reservationFee)}</Row>
                 <Row label="Total" strong>{usdg(price.total)}</Row>
               </dl>
-              <div className="rounded-md bg-sunken p-4">
+              <div className="rounded-2xl bg-sunken p-4">
                 <p className="text-sm text-muted">{redeeming ? "You redeem" : "You pay"}</p>
-                <p className="text-2xl font-extrabold break-words">{payWith === "usdg" ? usdg(payment) : `${credits(payment)} ${credit}`}</p>
+                <p className="text-2xl font-bold break-words">{payWith === "usdg" ? usdg(payment) : `${credits(payment)} ${credit}`}</p>
                 {redeeming && redeemed && (
                   <p className="mt-1 text-sm text-muted">
                     At {usd(backing(state.vaults[credit]), 4)} backing each, including the Vault&apos;s 0.25% fee of {usdg(redeemed.fee)}.
@@ -210,7 +210,7 @@ export function GpuView({ initialCredit }: { initialCredit: CreditSymbol }) {
           ) : (
             <p className="text-muted">Enter the hours you need to see the price.</p>
           )}
-          <button type="submit" className="btn btn-primary w-full text-lg" disabled={busy || inProgress || !hoursValid || tooExpensive}>
+          <button type="submit" className="btn btn-primary min-h-13 w-full text-lg" disabled={busy || inProgress || !hoursValid || tooExpensive}>
             <BusyLabel busy={busy} working="Paying">Launch GPU</BusyLabel>
           </button>
           {!session && <p className="text-sm text-muted">You will be asked to sign in first. Nothing is charged until you press Launch GPU again.</p>}

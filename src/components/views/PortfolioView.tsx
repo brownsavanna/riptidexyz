@@ -28,7 +28,7 @@ function CopyField({ label, value }: { label: string; value: string }) {
     <div>
       <p className="mb-1 text-sm text-muted">{label} (sample, does not connect)</p>
       <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
-        <code className="flex min-h-11 items-center rounded-md bg-sunken px-3 py-2 font-mono text-sm break-all select-all">{value}</code>
+        <code className="flex min-h-11 items-center rounded-2xl bg-sunken px-3 py-2 font-mono text-sm break-all select-all">{value}</code>
         <button type="button" className="btn btn-quiet" onClick={() => void copy()}>{result === "Copied" ? "Copied" : "Copy"}</button>
       </div>
       <p role="status" className={result && result !== "Copied" ? "mt-1 text-sm text-muted" : "sr-only"}>{result}</p>
@@ -112,7 +112,7 @@ function RentalCard({ rental }: { rental: Rental }) {
           {!broken && (
             <>
               <button type="button" className="btn btn-quiet" disabled={busy} onClick={() => setConfirming("end")}>{label("end", "End early", "Ending")}</button>
-              <button type="button" className="btn btn-quiet border-dashed" disabled={busy} onClick={() => act("break", (state, at) => simulateFault(state, rental.id, at), () => "The GPU is now broken, so you can try the refund.")}>
+              <button type="button" className="btn btn-quiet !border-control border-dashed" disabled={busy} onClick={() => act("break", (state, at) => simulateFault(state, rental.id, at), () => "The GPU is now broken, so you can try the refund.")}>
                 {label("break", "Break this GPU (demo)", "Breaking")}
               </button>
             </>
@@ -223,12 +223,12 @@ export function PortfolioView() {
             )}
           </section>
         </div>
-        <section className="panel p-5 max-lg:order-first" aria-labelledby="balance-heading">
+        <section className="panel-lift p-5 max-lg:order-first sm:p-6" aria-labelledby="balance-heading">
           <div className="flex items-center justify-between gap-2">
             <h2 id="balance-heading" className="text-xl font-bold">Total value</h2>
             <SampleTag />
           </div>
-          <p className="mt-2 text-4xl font-extrabold">{usd(portfolioValue(state))}</p>
+          <p className="mt-2 text-4xl font-bold">{usd(portfolioValue(state))}</p>
           <p className="mt-1 text-sm text-muted">Credits are valued at their backing, before fees.</p>
           <dl className="mt-4 divide-y divide-line border-t border-line">
             <Row label="USDG">{usdg(state.balances.usdg)}</Row>

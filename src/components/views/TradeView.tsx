@@ -10,6 +10,8 @@ import { perform, useAction, useAppState } from "@/lib/store";
 import type { CreditSymbol } from "@/lib/types";
 import { VAULT_ADDRESS } from "@/lib/vault";
 import { useAuth } from "../auth";
+import { SampleScoreboard } from "../Scoreboard";
+import { TierGrid } from "../TierGrid";
 import { ActionNotice, BusyLabel, Choices, CreditChoices, Notice, PageLoading, PageTitle, Row, SampleTag } from "../ui";
 import { WalletTrade } from "./WalletTrade";
 
@@ -27,12 +29,12 @@ const MAX_SLIPPAGE = 10;
 
 function RouteQuote({ name, best, fee, out, children }: { name: string; best: boolean; fee: string; out: string | null; children: ReactNode }) {
   return (
-    <div className={`rounded-md border p-4 ${best ? "border-2 border-ink" : "border-line"}`}>
+    <div className={`rounded-2xl border p-4 ${best ? "border-accent bg-raised" : "border-line"}`}>
       <div className="flex min-h-7 flex-wrap items-center justify-between gap-2">
         <h3 className="font-bold">{name}</h3>
-        {best && <span className="rounded bg-ink px-2 py-0.5 text-sm font-bold text-page">Best route</span>}
+        {best && <span className="pill">Best route</span>}
       </div>
-      <p className="mt-2 text-xl font-extrabold break-words">{out ?? "Not available"}</p>
+      <p className="mt-2 text-xl font-bold break-words">{out ?? "Not available"}</p>
       <p className="mt-1 text-sm text-muted">{out ? `Fee ${fee}` : children}</p>
     </div>
   );
@@ -64,6 +66,9 @@ function SampleTrade({ initialCredit }: { initialCredit: CreditSymbol }) {
   const slippageProblem = slippage === null || slippage > MAX_SLIPPAGE ? `Enter a slippage limit from 0% to ${MAX_SLIPPAGE}%.` : null;
   const amountProblem = amountText.trim() === "" ? null : amount === null ? "Enter a plain number with up to six decimals." : amount === 0 ? "Enter an amount above zero." : session && amount > balance ? `You have ${side === "buy" ? usdg(balance) : `${credits(balance)} ${credit}`}. Enter a smaller amount.` : null;
   const quote = amount && slippage !== null && !slippageProblem ? quoteTrade(vault, side, amount, slippage) : null;
+  const viaVault = !quote || quote.best === "vault";
+  /** Only the Vault creates or destroys credits, so a Uniswap trade is never called minting or redeeming. */
+  const verb = side === "buy" ? (viaVault ? "Mint" : "Buy") : viaVault ? "Redeem" : "Sell";
   const showOut = (value: number) => (side === "buy" ? `${credits(value)} ${credit}` : usdg(value));
 
   const change = (apply: () => void) => {
@@ -86,9 +91,9 @@ function SampleTrade({ initialCredit }: { initialCredit: CreditSymbol }) {
   return (
     <>
       {title}
-      <div className="grid items-start gap-6 lg:grid-cols-[1fr_20rem]">
+      <div className="grid items-start gap-8 lg:grid-cols-2">
         <form
-          className="panel grid gap-6 p-4 sm:p-6"
+          className="panel-lift grid min-w-0 gap-6 p-4 sm:p-7"
           onSubmit={(event) => {
             event.preventDefault();
             submit();
@@ -116,6 +121,11 @@ function SampleTrade({ initialCredit }: { initialCredit: CreditSymbol }) {
             <p id="amount-problem" className="mt-2 font-medium text-bad empty:hidden">{amountProblem}</p>
           </div>
 
+          <div className="flex min-h-16 flex-wrap items-center justify-between gap-x-4 rounded-2xl border border-line bg-raised px-4 py-2">
+            <span className="text-muted">You receive about</span>
+            <span className="min-w-0 text-2xl font-bold break-all">{quote ? showOut(quote.out) : "0"}</span>
+          </div>
+
           <div>
             <h2 className="mb-2 text-base font-semibold tracking-normal">Compare routes</h2>
             {quote ? (
@@ -126,7 +136,7 @@ function SampleTrade({ initialCredit }: { initialCredit: CreditSymbol }) {
                 </RouteQuote>
               </div>
             ) : (
-              <p className="rounded-md border border-dashed border-control px-4 py-6 text-center text-muted">Enter an amount to see both prices.</p>
+              <p className="rounded-2xl border border-dashed border-control px-4 py-6 text-center text-muted">Enter an amount to see both prices.</p>
             )}
           </div>
 
@@ -135,7 +145,7 @@ function SampleTrade({ initialCredit }: { initialCredit: CreditSymbol }) {
             <p className="mt-1 mb-2 text-sm text-muted">Prices can move while a trade goes through. If you would get less than this limit allows, the trade stops.</p>
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-[repeat(3,5rem)_1fr]">
               {SLIPPAGE_OPTIONS.map((option) => (
-                <button key={option} type="button" aria-pressed={slippageText === option} className="btn btn-quiet aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-page" onClick={() => change(() => setSlippageText(option))}>
+                <button key={option} type="button" aria-pressed={slippageText === option} className="btn btn-quiet" onClick={() => change(() => setSlippageText(option))}>
                   {option}%
                 </button>
               ))}
@@ -151,18 +161,30 @@ function SampleTrade({ initialCredit }: { initialCredit: CreditSymbol }) {
 
           {quote && (
             <dl className="border-t border-line pt-3">
-              <Row label="You receive about">{showOut(quote.out)}</Row>
               <Row label="Minimum received" strong>{showOut(quote.minimum)}</Row>
             </dl>
           )}
-          <button type="submit" className="btn btn-primary w-full text-lg" disabled={Boolean(session) && (busy || !quote || Boolean(amountProblem))}>
-            <BusyLabel busy={busy} working={side === "buy" ? "Buying" : "Selling"}>{!session ? `Sign in to ${side}` : `${side === "buy" ? "Buy" : "Sell"} ${credit}`}</BusyLabel>
+          <p className="text-center text-sm text-muted">{viaVault ? "0.25% vault fee" : "0.05% pool fee"} · Instant settlement</p>
+          <button type="submit" className="btn btn-primary min-h-13 w-full text-lg" disabled={Boolean(session) && (busy || !quote || Boolean(amountProblem))}>
+            <BusyLabel busy={busy} working={side === "buy" ? "Buying" : "Selling"}>{verb} {credit} Credits</BusyLabel>
           </button>
+          {!session && <p className="text-center text-sm text-muted">You will be asked to sign in first.</p>}
           <ActionNotice status={status} />
           {session?.method === "wallet" && <p className="text-sm text-muted">Trading from your own wallet is not switched on yet. This uses sample balances, and nothing in your wallet moves.</p>}
         </form>
 
-        <aside className="grid gap-4">
+        <aside className="grid min-w-0 gap-8">
+          <TierGrid
+            title="Live GPU credits"
+            tag={<SampleTag />}
+            selected={credit}
+            onSelect={(value) => change(() => setCredit(value))}
+            facts={(symbol) => [
+              ["GPU per hour", usd(averageRentalPrice(symbol))],
+              ["Backing", usd(backing(state.vaults[symbol]), 4)],
+            ]}
+          />
+          <SampleScoreboard state={state} strip />
           <section className="panel p-5">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-xl font-bold">{credit}</h2>
