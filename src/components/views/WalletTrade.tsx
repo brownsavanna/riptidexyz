@@ -8,7 +8,7 @@ import { credits, parseAmount, usd } from "@/lib/format";
 import { useAction, useNow } from "@/lib/store";
 import { robinhoodTestnetChain } from "@/lib/testnet";
 import type { CreditSymbol } from "@/lib/types";
-import { VAULT_ADDRESS, claimTestUsdg, minimumOnChain, onChainBacking, quoteOnChain, tradeOnChain } from "@/lib/vault";
+import { VAULT_ADDRESS, claimTestUsdg, isTooSmallOnChain, minimumOnChain, onChainBacking, quoteOnChain, tradeOnChain } from "@/lib/vault";
 import { ActionNotice, BusyLabel, Choices, CreditChoices, Notice, PageLoading, PageTitle, Row } from "../ui";
 import { useVault, useWalletAddress } from "../useVault";
 
@@ -47,8 +47,11 @@ export function WalletTrade({ initialCredit }: { initialCredit: CreditSymbol }) 
   const unit = side === "buy" ? "tUSDG" : credit;
   const outUnit = side === "buy" ? credit : "tUSDG";
   const amount = parseAmount(text) === null ? null : parseUnits(text.trim(), 6);
-  const problem = text.trim() === "" ? null : amount === null ? "Enter a plain number with up to six decimals." : amount === 0n ? "Enter an amount above zero." : amount > balance ? `You have ${credits(toNumber(balance))} ${unit}. Enter a smaller amount.` : null;
-  const quote = amount && !problem ? quoteOnChain(market, side, amount) : null;
+  const typingProblem = text.trim() === "" ? null : amount === null ? "Enter a plain number with up to six decimals." : amount === 0n ? "Enter an amount above zero." : amount > balance ? `You have ${credits(toNumber(balance))} ${unit}. Enter a smaller amount.` : null;
+  const estimate = amount && !typingProblem ? quoteOnChain(market, side, amount) : null;
+  const tooSmall = estimate !== null && isTooSmallOnChain(estimate.out, Number(slippage));
+  const problem = tooSmall ? "Amount too small after the fee. Enter a larger amount." : typingProblem;
+  const quote = tooSmall ? null : estimate;
   const minimum = quote && minimumOnChain(quote.out, Number(slippage));
   const canClaim = Number(data.nextClaimAt) * 1000 <= now;
 

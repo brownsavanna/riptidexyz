@@ -1,3 +1,5 @@
+import type { ActivityTotals } from "./totals";
+
 export const CREDIT_SYMBOLS = ["SURGE", "CREST", "SWELL", "EDDY", "DRIFT"] as const;
 export type CreditSymbol = (typeof CREDIT_SYMBOLS)[number];
 
@@ -95,6 +97,9 @@ export interface AppState {
   vaults: Record<CreditSymbol, Vault>;
   balances: { usdg: number; credits: Record<CreditSymbol, number> };
   rentals: Rental[];
+  /** The most recent entries only. */
   activity: Activity[];
+  /** Counts and sums of every entry ever added, including those no longer in the list. */
+  totals: ActivityTotals;
   nextId: number;
 }

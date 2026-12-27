@@ -80,6 +80,9 @@ test("a connected wallet claims, buys, sells and shows up on the scoreboard", as
 
   await page.getByLabel("Test USDG to spend").fill("1000.5");
   await expect(page.getByText("Enter a smaller amount.")).toBeVisible();
+  await page.getByLabel("Test USDG to spend").fill("0.000001");
+  await expect(page.getByText("Amount too small after the fee.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Buy SURGE" })).toBeDisabled();
   await page.getByLabel("Test USDG to spend").fill("100");
   await page.evaluate(() => Object.assign((window as unknown as { testWallet: object }).testWallet, { decline: true }));
   await page.getByRole("button", { name: "Buy SURGE" }).click();

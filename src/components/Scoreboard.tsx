@@ -30,11 +30,11 @@ function Board({ title, tag, tiles }: { title: string; tag: ReactNode; tiles: re
   );
 }
 
-/** Counts exactly what the list on this page holds, so the two always agree. */
+/** Uses the running totals, because the list on this page only keeps the most recent entries. */
 export function SampleScoreboard({ state }: { state: AppState }) {
   const tile = (label: string, type: ActivityType, note: string): Tile => {
-    const items = state.activity.filter((item) => item.type === type);
-    return [label, String(items.length), `${usdg(items.reduce((sum, item) => sum + item.usdg, 0))} ${note}`];
+    const { count, usdg: sum } = state.totals[type];
+    return [label, String(count), `${usdg(sum)} ${note}`];
   };
   const waiting = CREDIT_SYMBOLS.reduce((sum, symbol) => sum + state.vaults[symbol].feesAccrued, 0);
   return (
