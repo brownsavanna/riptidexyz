@@ -1,13 +1,11 @@
 import { createConfig, http, injected } from "wagmi";
-import { robinhoodTestnetChain } from "./testnet";
+import { RPC_URL, robinhoodChain } from "@/config/network";
 
-const rpcUrl = process.env.NEXT_PUBLIC_TESTNET_RPC_URL || robinhoodTestnetChain.rpcUrls.default.http[0];
-
-/** The testnet is the only configured network, so the app has no path to mainnet. Installed wallets announce themselves. */
+/** Robinhood Chain is the only configured network. Installed wallets announce themselves. */
 export const wagmiConfig = createConfig({
-  chains: [robinhoodTestnetChain],
+  chains: [robinhoodChain],
   connectors: [injected()],
-  transports: { [robinhoodTestnetChain.id]: http(rpcUrl) },
+  transports: { [robinhoodChain.id]: http(RPC_URL) },
 });
 
 declare module "wagmi" {

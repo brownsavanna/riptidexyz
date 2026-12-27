@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { CREDITS } from "@/data/mockData";
+import { CREDITS } from "@/data/credits";
 import { WAVES } from "./Logo";
 
 /** Isometric drawing: x runs down to the right, y down to the left, z up. */

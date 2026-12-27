@@ -8,7 +8,7 @@ const securityHeaders = [
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
 ];
 
-/** When set, the agent API is served by the separate backend. Otherwise this app answers it. */
+/** When set, every /api address is served by the separate backend. Otherwise this app answers it. */
 function backendOrigin(): string | null {
   const value = process.env.BACKEND_URL?.trim();
   if (!value) return null;
@@ -26,7 +26,7 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   turbopack: { root: path.resolve(".") },
   rewrites: async () => ({
-    beforeFiles: backend ? [{ source: "/api/v1/:path*", destination: `${backend}/api/v1/:path*` }] : [],
+    beforeFiles: backend ? [{ source: "/api/:path*", destination: `${backend}/api/:path*` }] : [],
     afterFiles: [],
     fallback: [],
   }),

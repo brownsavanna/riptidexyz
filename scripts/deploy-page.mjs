@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 
-/** Serves the built app on this computer only, with the Vault deploy page switched on. */
+/** Serves the built app on this computer only, with the contract deploy page switched on. */
 if (!existsSync(".next/BUILD_ID")) {
   console.error("Run npm run build first.");
   process.exit(1);

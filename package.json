@@ -12,13 +12,14 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "contracts:export": "node scripts/export-vault.mjs",
+    "contracts:export": "node scripts/export-contracts.mjs",
     "deploy:page": "node scripts/deploy-page.mjs"
   },
   "engines": {
     "node": ">=20.9"
   },
   "devDependencies": {
+    "@openzeppelin/contracts": "5.6.1",
     "@playwright/test": "1.66.1",
     "@tailwindcss/postcss": "4.3.5",
     "@types/node": "24.19.5",

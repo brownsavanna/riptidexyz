@@ -1,23 +1,36 @@
+import { robinhoodChain, type ProviderId } from "@/config/network";
 import { KEY_HEADERS } from "@/lib/agentAuth";
-import { changeRental, createRental, getRental, listOffers } from "@/lib/agentApi";
+import { withCors } from "./cors";
+import { problem, reply } from "./http";
+import { listOffers } from "./offers";
+import { endRental, getRental, rentGpu } from "./rent";
+import { hasTraversal, isForwarded, proxy } from "./upstream";
 
-/** The request headers the API reads. Everything else is dropped. */
-export const FORWARDED_HEADERS = ["content-type", "idempotency-key", ...KEY_HEADERS] as const;
+/** The request headers the API reads. The standalone backend drops everything else, cookies included. */
+export const isReadHeader = (name: string) => ["idempotency-key", "origin", "host", "x-forwarded-host", "content-length", ...KEY_HEADERS].includes(name) || isForwarded(name);
 
-const reply = (body: object, status: number, headers: Record<string, string> = {}) => Response.json(body, { status, headers: { "Cache-Control": "no-store", ...headers } });
-const wrongMethod = (allowed: string) => reply({ error: `Use ${allowed} for this address.` }, 405, { Allow: allowed });
+const wrongMethod = (allowed: string) => problem(`Use ${allowed} for this address.`, 405, { Allow: allowed });
+const isProvider = (value: string | undefined): value is ProviderId => value === "texel" || value === "latens";
 
-/** The backend's addresses. They match the ones the website serves under /api/v1. */
-export async function handle(request: Request, now: number): Promise<Response> {
+/** Every API address, for both the website and the standalone backend. `target` is the address exactly as it was sent. */
+export function handle(request: Request, now: number, target = new URL(request.url).pathname): Promise<Response> {
+  if (hasTraversal(target)) return Promise.resolve(problem("That address is not allowed.", 400));
+  return withCors(request, () => route(request, now));
+}
+
+async function route(request: Request, now: number): Promise<Response> {
   const url = new URL(request.url);
+  const { method, headers } = request;
   const parts = url.pathname.split("/").filter(Boolean);
-  if (parts.length === 1 && parts[0] === "health") return reply({ status: "ok", sampleData: true }, 200);
-  if (parts[0] === "api" && parts[1] === "v1") {
-    const [, , resource, id, action, extra] = parts;
-    if (resource === "offers" && !id) return request.method === "GET" ? listOffers(url, now) : wrongMethod("GET");
-    if (resource === "rentals" && !id) return request.method === "POST" ? createRental(request, now) : wrongMethod("POST");
-    if (resource === "rentals" && id && !action) return request.method === "GET" ? getRental(id, now, request.headers) : wrongMethod("GET");
-    if (resource === "rentals" && id && action && !extra) return request.method === "POST" ? changeRental(id, action, now, request.headers) : wrongMethod("POST");
+  if (parts.length === 1 && parts[0] === "health") return reply({ status: "ok", chainId: robinhoodChain.id });
+  if (parts[0] !== "api") return problem("Not found.", 404);
+  if (isProvider(parts[1])) return proxy(request, parts[1], url.pathname.slice(`/api/${parts[1]}/`.length), url.search);
+  if (parts[1] === "v1" && parts[2] === "gpu") {
+    const [, , , resource, id, action, extra] = parts;
+    if (resource === "offers" && !id) return method === "GET" ? listOffers(url, now) : wrongMethod("GET");
+    if (resource === "rent" && !id) return method === "POST" ? rentGpu(request, now) : wrongMethod("POST");
+    if (resource === "rentals" && id && !action) return method === "GET" ? getRental(id, headers) : wrongMethod("GET");
+    if (resource === "rentals" && id && action === "end" && !extra) return method === "POST" ? endRental(id, headers) : wrongMethod("POST");
   }
-  return reply({ error: "Not found." }, 404);
+  return problem("Not found.", 404);
 }
