@@ -3,6 +3,7 @@
  * Nothing here is a real quote, partner, user or contract. Replace these exports to connect real services.
  */
 import { SITE } from "@/config/site";
+import { totalsOf } from "@/lib/totals";
 import type { Activity, AppState, CreditInfo, CreditSymbol, Operator, Rental, Vault } from "@/lib/types";
 
 export const STATE_VERSION = 1;
@@ -146,6 +147,17 @@ export function createSampleState(now: number): AppState {
     ...values,
   });
 
+  const activity: Activity[] = [
+    event(1, 4, { type: "mint", credit: "SURGE", usdg: 250, credits: 101.371951, detail: "Bought at the Vault" }),
+    event(2, 11, { type: "swap", credit: "CREST", usdg: 84.2, credits: 25, detail: "Sold on Uniswap v3" }),
+    event(3, 19, { type: "rent", credit: "EDDY", usdg: 4.692, credits: null, detail: "A100 for 4 hours" }),
+    event(4, 37, { type: "redeem", credit: "DRIFT", usdg: 84.7955, credits: 100, detail: "Redeemed at the Vault" }),
+    event(5, 58, { type: "refund", credit: "SURGE", usdg: 5.368, credits: null, detail: "GPU did not pass its health check" }),
+    event(6, 96, { type: "seed", credit: "EDDY", usdg: 251.6, credits: null, detail: "Fees added to the pool" }),
+    event(7, 142, { type: "mint", credit: "SWELL", usdg: 400, credits: 78.316115, detail: "Bought at the Vault" }),
+    event(8, 205, { type: "swap", credit: "SURGE", usdg: 60, credits: 24.36, detail: "Bought on Uniswap v3" }),
+  ];
+
   return {
     version: STATE_VERSION,
     vaults: {
@@ -161,16 +173,8 @@ export function createSampleState(now: number): AppState {
       rental({ id: "R-1003", credit: "EDDY", operatorId: "sample-operator-c", hours: 8, status: "running", createdAt: now - 2 * HOUR - 6 * MINUTE, readyAt: now - 2 * HOUR, endsAt: now + 6 * HOUR, healthy: false, failedAt: now }),
       rental({ id: "R-1002", credit: "DRIFT", operatorId: "sample-operator-b", hours: 2, status: "ended", createdAt: now - 27 * HOUR, readyAt: now - 27 * HOUR, endsAt: now - 25 * HOUR, settlement: { buyer: 0, operator: 2.0984, reason: "completed" } }),
     ],
-    activity: [
-      event(1, 4, { type: "mint", credit: "SURGE", usdg: 250, credits: 101.371951, detail: "Bought at the Vault" }),
-      event(2, 11, { type: "swap", credit: "CREST", usdg: 84.2, credits: 25, detail: "Sold on Uniswap v3" }),
-      event(3, 19, { type: "rent", credit: "EDDY", usdg: 4.692, credits: null, detail: "A100 for 4 hours" }),
-      event(4, 37, { type: "redeem", credit: "DRIFT", usdg: 84.7955, credits: 100, detail: "Redeemed at the Vault" }),
-      event(5, 58, { type: "refund", credit: "SURGE", usdg: 5.368, credits: null, detail: "GPU did not pass its health check" }),
-      event(6, 96, { type: "seed", credit: "EDDY", usdg: 251.6, credits: null, detail: "Fees added to the pool" }),
-      event(7, 142, { type: "mint", credit: "SWELL", usdg: 400, credits: 78.316115, detail: "Bought at the Vault" }),
-      event(8, 205, { type: "swap", credit: "SURGE", usdg: 60, credits: 24.36, detail: "Bought on Uniswap v3" }),
-    ],
+    activity,
+    totals: totalsOf(activity),
     nextId: 1005,
   };
 }

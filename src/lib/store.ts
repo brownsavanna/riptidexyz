@@ -4,6 +4,7 @@ import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import { SITE } from "@/config/site";
 import { CREDITS, DEMO_TIMING, OPERATORS, STATE_VERSION, createSampleState } from "@/data/mockData";
 import { FlowError, tick } from "./engine";
+import { isActivityTotals, totalsOf } from "./totals";
 import { CREDIT_SYMBOLS, type AppState } from "./types";
 
 /**
@@ -60,6 +61,9 @@ function isAppState(value: unknown): value is AppState {
   );
 }
 
+/** Data saved before the running totals existed starts them from its activity list. */
+const withTotals = (state: AppState): AppState => (isActivityTotals(state.totals) ? state : { ...state, totals: totalsOf(state.activity) });
+
 function isSession(value: unknown): value is Session {
   return typeof (value as Session | null)?.label === "string" && typeof (value as Session | null)?.method === "string";
 }
@@ -68,7 +72,7 @@ function load() {
   now = Date.now();
   const savedApp = read(APP_KEY);
   const savedSession = read(SESSION_KEY);
-  app = tick(isAppState(savedApp) ? savedApp : createSampleState(now), now);
+  app = tick(isAppState(savedApp) ? withTotals(savedApp) : createSampleState(now), now);
   session = isSession(savedSession) ? savedSession : null;
   write(APP_KEY, app);
 }
@@ -148,11 +152,29 @@ export function resetSampleData() {
 
 export const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-/** Runs one change against the latest state after a short, network-like delay. A failed change alters nothing. */
-export async function perform<T>(change: (state: AppState, at: number) => { state: AppState; result: T }): Promise<T> {
-  const startedAt = resets;
+type Change<T> = (state: AppState, at: number) => { state: AppState; result: T };
+
+/** The last action in line. Each new one waits for it, whether it worked or not. */
+let queue: Promise<unknown> = Promise.resolve();
+
+/**
+ * Runs one change after a short, network-like delay. Changes run one at a time, in the order they were asked for, so
+ * each one starts from the state the one before it saved. A failed change alters nothing.
+ */
+export function perform<T>(change: Change<T>): Promise<T> {
+  const resetsWhenAsked = resets;
+  const turn = queue.then(() => apply(change, resetsWhenAsked));
+  queue = turn.catch(() => undefined);
+  return turn;
+}
+
+async function apply<T>(change: Change<T>, resetsWhenAsked: number): Promise<T> {
+  const stopIfReset = () => {
+    if (resets !== resetsWhenAsked) throw new FlowError("The sample data was reset, so this was cancelled. Nothing was charged.");
+  };
+  stopIfReset();
   await wait(DEMO_TIMING.actionMs);
-  if (resets !== startedAt) throw new FlowError("The sample data was reset, so this was cancelled. Nothing was charged.");
+  stopIfReset();
   if (failNextAction) {
     setFailNextAction(false);
     throw new FlowError("The network did not confirm this in time. Nothing was charged. Please try again.");

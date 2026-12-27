@@ -63,6 +63,9 @@ export const onChainBacking = (credit: Priced) =>
 /** Slippage is in percent, with up to six decimals. */
 export const minimumOnChain = (out: bigint, slippagePct: number) => (out * BigInt(Math.round((100 - slippagePct) * 1e6))) / 100_000_000n;
 
+/** True when fees and rounding would leave nothing. The Vault turns these trades away with AmountTooSmall. */
+export const isTooSmallOnChain = (out: bigint, slippagePct: number) => minimumOnChain(out, slippagePct) === 0n;
+
 function find(error: unknown, test: (item: { code?: unknown; name?: unknown; message?: unknown; data?: { errorName?: unknown } }) => boolean): boolean {
   if (typeof error !== "object" || error === null) return false;
   const { cause } = error as { cause?: unknown };

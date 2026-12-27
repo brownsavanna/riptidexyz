@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { UserRejectedRequestError } from "viem";
-import { explain, minimumOnChain, onChainBacking, quoteOnChain, wasDeclined } from "@/lib/vault";
+import { explain, isTooSmallOnChain, minimumOnChain, onChainBacking, quoteOnChain, wasDeclined } from "@/lib/vault";
 
 const empty = { reserve: 0n, supply: 0n, startPrice: 2_460_000n };
 
@@ -14,6 +14,15 @@ describe("testnet Vault pricing", () => {
       const { out, fee } = quoteOnChain(empty, "buy", amount);
       const after = { ...empty, reserve: amount - fee, supply: out };
       expect(quoteOnChain(after, "sell", out).out).toBeLessThanOrEqual(amount);
+    }
+  });
+  it("catches trades that are too small to give anything back", () => {
+    expect(quoteOnChain(empty, "buy", 1n).out).toBe(0n);
+    // This one would give back a single unit, but no slippage limit can protect it.
+    expect(quoteOnChain(empty, "sell", 1n).out).toBe(1n);
+    for (const side of ["buy", "sell"] as const) {
+      expect(isTooSmallOnChain(quoteOnChain(empty, side, 1n).out, 0.5)).toBe(true);
+      expect(isTooSmallOnChain(quoteOnChain(empty, side, 1_000_000n).out, 1)).toBe(false);
     }
   });
   it("rounds the slippage minimum down", () => {

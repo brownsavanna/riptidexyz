@@ -22,11 +22,13 @@ import {
   roundUp,
   type Quote,
 } from "./math";
+import { addToTotals } from "./totals";
 import type { AccessMethod, Activity, AppState, CreditSymbol, Operator, PaymentMethod, Rental, Settlement, Vault } from "./types";
 
 /** A problem the person can understand and fix. The message is shown as written. */
 export class FlowError extends Error {}
 
+/** How many entries the activity list keeps. The totals count every entry. */
 export const ACTIVITY_LIMIT = 200;
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -52,7 +54,7 @@ export function quoteTrade(vault: Vault, side: Side, amount: number, slippagePct
 
 function log(state: AppState, entry: Omit<Activity, "id" | "mine">): AppState {
   const activity = [{ ...entry, id: `A-${state.nextId}`, mine: true }, ...state.activity].slice(0, ACTIVITY_LIMIT);
-  return { ...state, activity, nextId: state.nextId + 1 };
+  return { ...state, activity, totals: addToTotals(state.totals, entry), nextId: state.nextId + 1 };
 }
 
 const withVault = (state: AppState, credit: CreditSymbol, vault: Vault): AppState => ({
@@ -186,6 +188,8 @@ export function sshKeyProblem(key: string): string | null {
 }
 
 export interface LaunchInput {
+  /** Defaults to the next order number. */
+  id?: string;
   credit: CreditSymbol;
   operatorId: string;
   hours: number;
@@ -229,7 +233,7 @@ export function launch(state: AppState, input: LaunchInput, now: number): { stat
 
   const startsAt = input.start === "now" ? now + DEMO_TIMING.paidMs : null;
   const rental: Rental = {
-    id: `R-${next.nextId}`,
+    id: input.id ?? `R-${next.nextId}`,
     credit,
     operatorId: input.operatorId,
     hours,

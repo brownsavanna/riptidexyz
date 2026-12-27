@@ -42,6 +42,7 @@ Then open http://localhost:3000. If PowerShell blocks `npm`, use `npm.cmd` inste
 | `src/config/site.ts` | The product name and domain. The domain is a placeholder until it is confirmed |
 | `contracts` | The testnet Vault, test USDG and credit tokens, with their tests |
 | `src/lib/vault.ts` | Wallet trading on the testnet Vault |
+| `src/lib/agentAuth.ts` | Works out which agent is calling |
 | `src/server` | The same agent API as a standalone backend for Railway |
 | `src/lib/testnet.ts` | The testnet settings, the only network defined |
 | `src/components/views` | The page screens |
@@ -54,6 +55,7 @@ Connected wallets trade sample balances until a Vault is deployed. To switch on 
 1. Add a little test ETH on Robinhood Chain Testnet to your browser wallet.
 2. In PowerShell, run `npm run build`, then `npm run deploy:page`.
 3. Open http://localhost:3001/deploy in the browser that has your wallet, and approve the one transaction.
+   Never set `SHOW_DEPLOY_PAGE` on Vercel. It switches this page on, and it belongs on your own computer only.
 4. On Vercel, add the address it shows as `NEXT_PUBLIC_VAULT_ADDRESS`, then redeploy.
 
 The Vault refuses to deploy on any chain except 46630. It has no owner, uses its own free test USDG, and has not been audited. Trades go through the Vault only, because there is no Uniswap pool on the testnet. Rentals, liquidity and My GPUs still use sample data.
@@ -69,9 +71,11 @@ The backend goes on Railway and the website on Vercel. Both deploy from this rep
 | Build command | `npm run build:api` | Default (`next build`) |
 | Start command | `npm run start:api` | None |
 | Health check path | `/health` | None |
-| Variables | None. Railway sets `PORT`. | `BACKEND_URL` = the Railway address, starting with `https://` |
+| Variables | Optional: `AGENT_API_KEYS`. Railway sets `PORT`. | `BACKEND_URL` = the Railway address, starting with `https://` |
 
-Deploy the backend first, because the website needs its address. Redeploy the website after changing `BACKEND_URL`. The website sends `/api/v1` requests to the backend. Without `BACKEND_URL`, the website answers them itself.
+Deploy the backend first, because the website needs its address. Redeploy the website after changing `BACKEND_URL`. The website sends `/api/v1` requests to the backend. Without `BACKEND_URL`, the website answers them from its own memory. That is fine on your computer, but Vercel does not share memory between requests, so agent rentals can disappear. The website logs a warning when this happens in production.
+
+Set `AGENT_API_KEYS` on Railway to limit the agent API to approved keys, separated by commas. Agents send one as `Authorization: Bearer <key>` or `X-Agent-Key`. Each key can only see and change its own rentals. Without `AGENT_API_KEYS` the API is an open demo: any made-up key works, and requests without a key share the same rentals. Never commit real keys.
 
 The backend keeps sample rentals in memory, so they clear when it restarts. Run one copy of it only. The pages keep their own sample data in each visitor's browser.
 

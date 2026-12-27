@@ -52,7 +52,7 @@ const Code = ({ children }: { children: string }) => <pre className="rounded-md 
 export default function DocsPage() {
   return (
     <>
-      <PageTitle title={`How ${SITE.wordmark} works`}>A plain-English guide to credits, rentals, fees, refunds and risks. It describes the planned first version. Nothing here is live yet.</PageTitle>
+      <PageTitle title={`How ${SITE.wordmark} works`}>A plain-English guide to credits, rentals, fees, refunds and risks. It describes the planned first version. {VAULT_ADDRESS ? "Only the test Vault is live, on the testnet." : "Nothing here is live yet."}</PageTitle>
       <div className="grid items-start gap-10 lg:grid-cols-[13rem_1fr]">
         <nav aria-label="On this page" className="panel p-2 lg:sticky lg:top-24">
           {SECTIONS.map(([id, label]) => (
@@ -123,7 +123,7 @@ export default function DocsPage() {
           </Section>
 
           <Section id="owner">
-            <p>This is the planned design. No contracts have been written yet.</p>
+            <p>This is the planned design. So far only the test Vault and its test tokens have been written. The Vault is in <code className="font-mono text-sm break-all">contracts/src/RiptydeVault.sol</code>. It has not been audited, and it has no owner, so nobody has the powers below. {VAULT_ADDRESS ? "It is live on the testnet." : "It is not live here. It goes live when its address is set in NEXT_PUBLIC_VAULT_ADDRESS."} The rental escrow and settlement contracts have not been written yet.</p>
             <Facts
               rows={[
                 ["The owner could", "Pause new credit purchases, approve or remove operators, and change fees within a fixed limit."],
@@ -136,7 +136,7 @@ export default function DocsPage() {
           <Section id="risks">
             <Bullets
               items={[
-                "Smart contracts can have bugs. None have been written or audited for this project.",
+                "Smart contracts can have bugs. The test Vault has not been audited, and the rental escrow and settlement contracts have not been written yet.",
                 "A credit is not a promise of a fixed number of GPU hours. If rental prices rise, it buys less time.",
                 "USDG is run by its issuer, which can freeze or change it. If it loses its value, so does the backing.",
                 "Uniswap prices can move away from the backing, especially for large trades.",
@@ -161,13 +161,15 @@ export default function DocsPage() {
           </Section>
 
           <Section id="api">
-            <p>AI agents can compare, rent and refund GPUs without using these pages. You can try it now with sample data. It takes no real payment, needs no key and starts no real GPU.</p>
+            <p>AI agents can compare, rent and refund GPUs without using these pages. You can try it now with sample data. It takes no real payment and starts no real GPU.</p>
+            <p>To keep your rentals to yourself, send a key with every rental request, as <code className="font-mono text-sm">Authorization: Bearer your-key</code> or <code className="font-mono text-sm">X-Agent-Key: your-key</code>. Only the same key can see, start or refund them. While this is an open demo, you can make up any key, and requests without one share the same rentals. If access is limited to approved keys, other requests get a 401 answer.</p>
             <div><SampleTag /></div>
             <h3 className="text-xl font-bold">1. Compare operators</h3>
             <Code>{`GET /api/v1/offers?gpu=H100&hours=4`}</Code>
             <h3 className="text-xl font-bold">2. Rent a GPU in one request</h3>
             <Code>{`POST /api/v1/rentals
 Content-Type: application/json
+Authorization: Bearer your-key
 Idempotency-Key: a-unique-id-for-this-order
 
 {
@@ -188,7 +190,7 @@ Idempotency-Key: a-unique-id-for-this-order
             <h3 className="text-xl font-bold">5. Ask for a refund</h3>
             <Code>{`POST /api/v1/rentals/{id}/refund`}</Code>
             <p>Failures are refunded automatically, so this only speeds things up. To try one, add &quot;simulateFailure&quot;: true in step 2, and the GPU will fail its health check.</p>
-            <p>Agent rentals use a separate sample account, so they do not appear in My GPUs. They are kept in memory and are cleared when the app restarts.</p>
+            <p>Agent rentals use a separate sample account, so they do not appear in My GPUs. They are kept in the memory of one server and are cleared when it restarts. A website on serverless hosting must send them to the standalone backend with BACKEND_URL, or they can disappear between requests.</p>
           </Section>
         </div>
       </div>
