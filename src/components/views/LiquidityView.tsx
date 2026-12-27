@@ -4,7 +4,7 @@ import Link from "next/link";
 import { VAULT_ADDRESS, explorerAddress, robinhoodChain } from "@/config/network";
 import { CREDITS, CREDIT_SYMBOLS } from "@/data/credits";
 import { credits, fromUnits, percent, usd, usdg } from "@/lib/format";
-import { backingOf } from "@/lib/vault";
+import { backingOf, feeSplit } from "@/lib/vault";
 import { EmptyState, ExternalLink, LiveTag, Notice, PageLoading, PageTitle, Row } from "../ui";
 import { useVault } from "../useVault";
 
@@ -55,7 +55,7 @@ export function LiquidityView() {
                 <Row label="Reserve">{usd(fromUnits(credit.reserve))}</Row>
                 <Row label="In supply">{credits(fromUnits(credit.supply))}</Row>
                 <Row label="Backing">{usd(backingOf(credit), 4)}</Row>
-                <Row label="Fees kept">{usdg(fromUnits(credit.fees))}</Row>
+                <Row label="Fees charged">{usdg(fromUnits(credit.fees))}</Row>
               </dl>
               <div className="mt-4 grid grid-cols-2 gap-2">
                 <Link href={`/trade?credit=${symbol}`} className="btn btn-soft">Trade</Link>
@@ -66,7 +66,7 @@ export function LiquidityView() {
         })}
       </div>
       <p className="mt-6 max-w-3xl leading-relaxed text-muted">
-        Each trade pays a {percent(Number(data.feeBps) / 100)} fee, which stays in that credit&apos;s reserve and slowly raises its backing. The fee can never go above 2%.
+        Each trade pays a {percent(Number(data.feeBps) / 100)} fee, which can never go above 2%. {feeSplit(data.treasuryShareBps)}
       </p>
     </>
   );

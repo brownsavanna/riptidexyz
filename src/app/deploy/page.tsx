@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Notice } from "@/components/ui";
 import { DeployView } from "@/components/views/DeployView";
 
-export const metadata: Metadata = { title: "Deploy the contracts", robots: { index: false } };
+export const metadata: Metadata = { title: "Deploy the Vault", robots: { index: false } };
 export const dynamic = "force-dynamic";
 
 /** A setup tool for the project owner. Only `npm run deploy:page` switches it on, so the public website answers 404. */

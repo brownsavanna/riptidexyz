@@ -6,13 +6,14 @@ import { domainSeparator, recoverTypedDataAddress, toFunctionSelector } from "vi
 import { privateKeyToAccount, generatePrivateKey } from "viem/accounts";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PROVIDERS, RPC_URL, USDG_ADDRESS, explorerTx, readAddress, robinhoodChain } from "@/config/network";
+import { vaultAbi } from "@/contracts/abi";
 import { CREDIT_SYMBOLS, creditForGpu } from "@/data/credits";
 import { backendWarning } from "@/lib/backendWarning";
 import { latensEscrowAbi, readStatus } from "@/lib/launch";
 import { cheapest } from "@/lib/offers";
 import { fromBase64Json, readLatensRequest, readTexelRequest, texelAuthorization, texelPaymentHeader } from "@/lib/payments";
 import { sshKeyProblem } from "@/lib/ssh";
-import { creditsFor, isTooSmall, minimumOut, quote } from "@/lib/vault";
+import { creditsFor, feeSplit, isTooSmall, minimumOut, quote } from "@/lib/vault";
 import { LATENS, SSH_KEY, TEXEL, USDG, WALLET, base64, latensChallenge, texelChallenge } from "./fixtures";
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -89,8 +90,8 @@ describe("Vault pricing", () => {
   const fresh = { reserve: 0n, supply: 0n, startPrice: 2_460_000n };
   it("matches the contract's own tests", () => {
     expect(quote(fresh, "buy", 100_000_000n, 25n)).toEqual({ out: 40_548_780n, fee: 250_000n });
-    const held = { reserve: 500_000_000n, supply: 377_840_909n, startPrice: 1_320_000n };
-    const gross = (held.supply * 1_820_000_000n) / (held.supply + 1_000_000_000n);
+    const held = { reserve: 498_750_000n, supply: 377_840_909n, startPrice: 1_320_000n };
+    const gross = (held.supply * 1_818_750_000n) / (held.supply + 1_000_000_000n);
     expect(quote(held, "sell", held.supply, 25n).out).toBe(gross - (gross * 25n + 9_999n) / 10_000n);
   });
   it("finds the fewest credits that cover a price", () => {
@@ -102,6 +103,16 @@ describe("Vault pricing", () => {
         expect(quote(credit, "sell", amount - 2n, fee).out).toBeLessThan(price);
       }
     }
+  });
+  it("says where the fee goes", () => {
+    expect(feeSplit(10_000n)).toMatch(/^All of it goes to \w+, so it does not add to the backing/);
+    expect(feeSplit(5_000n)).toMatch(/^50% of it goes to .* The rest stays in that credit's reserve/);
+    expect(feeSplit(3_333n)).toMatch(/^33\.33% /);
+    expect(feeSplit(0n)).toMatch(/^All of it stays in that credit's reserve/);
+  });
+  it("reads every value the Vault reports", () => {
+    const status = vaultAbi.find((item) => "name" in item && item.name === "snapshot" && item.type === "function")!.outputs[1]!;
+    expect((status as unknown as { components: { name: string }[] }).components.map(({ name }) => name)).toEqual(["usdg", "allowance", "feeBps", "maxMintPerTx", "maxVaultUsdgCap", "totalReserve", "accruedFees", "treasuryShareBps", "mintPaused"]);
   });
   it("applies slippage and spots dust", () => {
     expect(minimumOut(1_000_000n, 0.5)).toBe(995_000n);
@@ -147,6 +158,8 @@ describe("docs and the deploy page", () => {
     expect(page).toContain(shown);
     expect(page).toContain("have not been audited");
     expect(page).toContain("chain ID 4663");
+    expect(page).toContain("counted apart from the reserves");
+    expect(page).not.toContain("It stays in the reserve");
   });
   it.each([undefined, "", "0", "true", " 1", "11"])("answers 404 when SHOW_DEPLOY_PAGE is %j", async (value) => {
     vi.stubEnv("SHOW_DEPLOY_PAGE", value);
@@ -156,6 +169,8 @@ describe("docs and the deploy page", () => {
   it("keeps the deploy script free of keys", () => {
     const script = readFileSync("contracts/script/DeployMainnet.s.sol", "utf8");
     expect(script).not.toMatch(/PRIVATE_KEY|envUint|0x[0-9a-fA-F]{64}/);
-    for (const name of ["USDG_ADDRESS", "TEXEL_VENDOR", "LATENS_VENDOR", "ARBITER_ADDRESS"]) expect(script).toContain(name);
+    for (const name of ["USDG_ADDRESS", "TEXEL_VENDOR", "LATENS_VENDOR"]) expect(script).toContain(name);
+    // Only the Vault is deployed for now.
+    expect(script).not.toMatch(/escrow|arbiter/i);
   });
 });

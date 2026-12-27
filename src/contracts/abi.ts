@@ -61,6 +61,32 @@ export const vaultAbi = [
   },
   {
     "type": "function",
+    "name": "accruedFees",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "claimFees",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "amount",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
     "name": "feeBps",
     "inputs": [],
     "outputs": [
@@ -68,6 +94,19 @@ export const vaultAbi = [
         "name": "",
         "type": "uint256",
         "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "feeRecipient",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "address"
       }
     ],
     "stateMutability": "view"
@@ -335,6 +374,19 @@ export const vaultAbi = [
   },
   {
     "type": "function",
+    "name": "setFeeRecipient",
+    "inputs": [
+      {
+        "name": "newFeeRecipient",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
     "name": "setLimits",
     "inputs": [
       {
@@ -344,6 +396,19 @@ export const vaultAbi = [
       },
       {
         "name": "newMaxVaultUsdgCap",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "setTreasuryShareBps",
+    "inputs": [
+      {
+        "name": "newTreasuryShareBps",
         "type": "uint256",
         "internalType": "uint256"
       }
@@ -473,6 +538,16 @@ export const vaultAbi = [
             "internalType": "uint256"
           },
           {
+            "name": "accruedFees",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "treasuryShareBps",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
             "name": "mintPaused",
             "type": "bool",
             "internalType": "bool"
@@ -510,6 +585,19 @@ export const vaultAbi = [
   },
   {
     "type": "function",
+    "name": "treasuryShareBps",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "unpause",
     "inputs": [],
     "outputs": [],
@@ -534,6 +622,38 @@ export const vaultAbi = [
     "inputs": [
       {
         "name": "feeBps",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "FeeRecipientChanged",
+    "inputs": [
+      {
+        "name": "feeRecipient",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "FeesClaimed",
+    "inputs": [
+      {
+        "name": "recipient",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "amount",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -724,6 +844,19 @@ export const vaultAbi = [
   },
   {
     "type": "event",
+    "name": "TreasuryShareChanged",
+    "inputs": [
+      {
+        "name": "treasuryShareBps",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
     "name": "Unpaused",
     "inputs": [
       {
@@ -802,6 +935,11 @@ export const vaultAbi = [
   },
   {
     "type": "error",
+    "name": "NothingToClaim",
+    "inputs": []
+  },
+  {
+    "type": "error",
     "name": "OwnableInvalidOwner",
     "inputs": [
       {
@@ -837,6 +975,11 @@ export const vaultAbi = [
         "internalType": "address"
       }
     ]
+  },
+  {
+    "type": "error",
+    "name": "ShareTooHigh",
+    "inputs": []
   },
   {
     "type": "error",

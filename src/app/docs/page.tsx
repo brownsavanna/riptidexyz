@@ -71,14 +71,15 @@ export default function DocsPage() {
           <Section id="fees">
             <Facts
               rows={[
-                ["Buy at the Vault", "0.25%. It stays in the reserve of the credit you buy."],
-                ["Redeem at the Vault", "0.25%. It stays in the reserve of the credit you redeem."],
+                ["Buy at the Vault", "0.25% of what you pay."],
+                ["Redeem at the Vault", "0.25% of what your credits are worth."],
                 ["Rent from Texel", "Texel's price. We add nothing."],
                 ["Rent from LATENS", "LATENS' price, which includes storage and its own fee. We add nothing."],
                 ["Network fees", `A small amount of ETH on ${robinhoodChain.name}. Paying Texel with USDG needs only a signature, so it costs none.`],
               ]}
             />
-            <p>The owner can change the Vault fee, but never above 2%. The Trade page always shows the current one.</p>
+            <p>The Vault fee is how {SITE.name} earns money. When the Vault opens, all of it goes to {SITE.name}. It is counted apart from the reserves, so collecting it never touches the USDG that backs your credits. The owner can choose to leave part of the fee, or all of it, in the reserve of the credit that was traded, where it raises the backing.</p>
+            <p>The owner can change the Vault fee, but never above 2%. The Trade page always shows the current fee, and the Reserves page shows how it is split.</p>
           </Section>
 
           <Section id="renting">
@@ -121,7 +122,7 @@ export default function DocsPage() {
           <Section id="owner">
             <Facts
               rows={[
-                ["The owner can", "Pause buying and new escrow rentals, change the Vault fee up to 2%, set the purchase limits, keep the list of approved providers, and choose the arbiter."],
+                ["The owner can", `Pause buying and new escrow rentals, change the Vault fee up to 2%, choose how much of that fee goes to ${SITE.name} and which wallet receives it, set the purchase limits, keep the list of approved providers, and choose the arbiter.`],
                 ["The owner cannot", "Take USDG out of a reserve or the escrow, create credits without payment, or stop you redeeming."],
                 ["The arbiter can", "Decide when an escrow rental started, how much of its price the operator earned, and whether the GPU failed. The money can only go to that renter and that operator."],
               ]}

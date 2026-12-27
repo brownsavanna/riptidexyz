@@ -8,14 +8,29 @@ Payments are real. **The contracts have not been audited**, so keep the Vault's 
 
 | Part | What it does |
 |---|---|
-| `RiptydeVault` | Creates five credits (SURGE, CREST, SWELL, EDDY, DRIFT) for USDG and redeems them. The owner can pause buying, but never redeeming, and cannot take USDG out |
-| `RentalEscrow` | Holds a renter's USDG and an operator's deposit until a rental has an outcome. For operators that agree to use it. Texel and LATENS do not |
+| `RiptydeVault` | Creates five credits (SURGE, CREST, SWELL, EDDY, DRIFT) for USDG and redeems them. The owner can pause buying, but never redeeming, and cannot take USDG out of the reserves. Its 0.25% fee is set aside for the owner's chosen wallet |
+| `RentalEscrow` | Holds a renter's USDG and an operator's deposit until a rental has an outcome. For operators that agree to use it. Texel and LATENS do not, so it is not deployed yet |
 | Texel | Paid with one signed USDG payment (x402). It starts the GPU before it takes the money |
 | LATENS | Paid by locking USDG in LATENS' own escrow contract, which returns it if no GPU arrives within 30 minutes |
 | Website (Vercel) | The pages. Payments go from the visitor's wallet straight to the contract or provider |
 | Backend (Railway) | Live offers, the Texel and LATENS proxies, and the agent API. It never holds money or keys |
 
 `redeemToVendor` only accepts an approved provider, but sends the USDG to the caller, who then pays the provider. Texel and LATENS credit the wallet that pays them, so USDG sent to them by the Vault would be lost.
+
+### How the Vault earns money
+
+Each purchase and redemption pays a fee of 0.25% (`feeBps`, never above 2%). Only that fee is split:
+
+- `treasuryShareBps` of it, out of 10,000, is counted in `accruedFees`. It starts at 10,000, which is all of it. `accruedFees` is never part of a reserve, a price or the Vault's limit.
+- The rest stays in the reserve of the credit that was traded and raises its backing. For a 50/50 split, the owner calls `setTreasuryShareBps(5000)`.
+
+`claimFees()` sends `accruedFees`, and nothing else, to `feeRecipient`. Anyone can call it, because the money can only go there. `feeRecipient` starts as the owner. The owner changes it with `setFeeRecipient(address)`, and moving the ownership does not change it.
+
+To collect the fees, run this in PowerShell with any Foundry wallet that has a little ETH:
+
+```powershell
+cast send 0xYourVaultAddress "claimFees()" --rpc-url https://rpc.mainnet.chain.robinhood.com --account riptyde-deployer
+```
 
 ## Run it on Windows
 
@@ -44,11 +59,13 @@ Then open http://localhost:3000. If PowerShell blocks `npm`, use `npm.cmd` inste
 
 After changing a contract, run `forge test` and `forge build` in `contracts`, then `npm run contracts:export`.
 
-## Deploy the contracts
+## Deploy the Vault
 
-Use a folder with a short path, such as `C:\riptyde`. Windows limits path lengths, and Foundry stops in very deep folders. Your deploying wallet needs a little ETH on Robinhood Chain and becomes the owner of both contracts.
+Only `RiptydeVault` is deployed for now, with Texel and LATENS approved as its vendors.
 
-**With your browser wallet.** Run `npm run build`, then `npm run deploy:page`, and open http://localhost:3001/deploy. Approve the four transactions, then copy the settings it shows. Never set `SHOW_DEPLOY_PAGE` on Vercel.
+Use a folder with a short path, such as `C:\riptyde`. Windows limits path lengths, and Foundry stops in very deep folders. Your deploying wallet needs a little ETH on Robinhood Chain and becomes the owner of the Vault and receives its fees.
+
+**With your browser wallet.** Run `npm run build`, then `npm run deploy:page`, and open http://localhost:3001/deploy. Approve the three transactions, then copy the settings it shows. Never set `SHOW_DEPLOY_PAGE` on Vercel.
 
 **With Foundry.** Run `npm install` first. Then in PowerShell, from the `contracts` folder:
 
@@ -64,7 +81,6 @@ cast wallet import riptyde-deployer --interactive
 $env:USDG_ADDRESS = "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168"
 $env:TEXEL_VENDOR = "0x0F9Ca8534Fe3E2282d3E483861319381219445f0"
 $env:LATENS_VENDOR = "0x4a1E1fa45ad73CFD51850cEE668C80FdD68E6a81"
-$env:ARBITER_ADDRESS = "0xYourArbiterWallet"
 ```
 
 Rehearse it first. This sends nothing:
@@ -73,9 +89,11 @@ Rehearse it first. This sends nothing:
 forge script script/DeployMainnet.s.sol:DeployMainnet --rpc-url https://rpc.mainnet.chain.robinhood.com --account riptyde-deployer
 ```
 
-Then deploy for real by adding `--broadcast --slow` to the same command. It prints the addresses as settings to copy. Optional: `MAX_MINT_USDG` (500) and `MAX_VAULT_USDG` (10000) set the starting limits in whole USDG.
+Then deploy for real by adding `--broadcast --slow` to the same command. It prints the settings to copy. Optional: `MAX_MINT_USDG` (500) and `MAX_VAULT_USDG` (10000) set the starting limits in whole USDG.
 
-The arbiter confirms and settles escrow rentals. Use a different wallet from the owner, and a multisig for both if you can.
+Leave `NEXT_PUBLIC_ESCROW_ADDRESS` blank. Before the Vault holds much money, move the ownership to a multisig if you can, with `transferOwnership` and then `acceptOwnership`.
+
+Deploy the website from the same version of this repository as the Vault, because it reads the Vault's own layout.
 
 ## Put it online
 
@@ -93,7 +111,7 @@ Both deploy from this repository. Deploy the backend first, because the website 
 | `AGENT_API_KEYS` | Railway | The keys agents must send, separated by commas |
 | `BACKEND_URL` | Vercel | The Railway address, starting with `https://` |
 | `NEXT_PUBLIC_VAULT_ADDRESS` | Vercel | From the deployment |
-| `NEXT_PUBLIC_ESCROW_ADDRESS` | Vercel | From the deployment |
+| `NEXT_PUBLIC_ESCROW_ADDRESS` | Vercel | Leave blank. The escrow is not deployed |
 | `NEXT_PUBLIC_USDG_ADDRESS` | Vercel | `0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168` |
 | `NEXT_PUBLIC_RPC_URL` | Vercel | `https://rpc.mainnet.chain.robinhood.com`, or your own |
 | `NEXT_PUBLIC_DEPLOY_BLOCK` | Vercel | Optional. The block the Vault was deployed in |

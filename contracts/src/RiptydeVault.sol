@@ -13,9 +13,12 @@ import {CreditToken} from "./CreditToken.sol";
 /// @title Riptyde Vault
 /// @notice Creates and buys back five GPU credits at their USDG backing. Not audited.
 ///
-/// The owner can pause minting, change the fee up to 2%, set the mint limits and keep the vendor list. The owner cannot
-/// take USDG out, create credits without payment, or stop anyone redeeming. Fees stay in the reserve of the credit that
-/// was traded, so they raise the backing for its holders.
+/// The owner can pause minting, change the fee up to 2%, choose how much of that fee goes to the treasury and who receives
+/// it, set the mint limits and keep the vendor list. The owner cannot take USDG out of a reserve, create credits without
+/// payment, or stop anyone redeeming.
+///
+/// The treasury's part of each fee is counted in `accruedFees`, apart from the reserves that back the credits. The rest
+/// of the fee stays in the reserve of the credit that was traded, where it raises the backing for its holders.
 contract RiptydeVault is Ownable2Step, Pausable, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
@@ -58,11 +61,19 @@ contract RiptydeVault is Ownable2Step, Pausable, ReentrancyGuard {
         uint256 maxMintPerTx;
         uint256 maxVaultUsdgCap;
         uint256 totalReserve;
+        uint256 accruedFees;
+        uint256 treasuryShareBps;
         bool mintPaused;
     }
 
     IERC20 public immutable usdg;
     uint256 public feeBps = 25;
+    /// @notice The part of each fee that goes to the treasury, out of 10,000. The rest stays in the credit's reserve.
+    uint256 public treasuryShareBps = BPS;
+    /// @notice Where `claimFees` sends the treasury's fees. Moving the ownership does not change it.
+    address public feeRecipient;
+    /// @notice Treasury fees waiting to be claimed. Never part of a reserve, a price or the Vault's cap.
+    uint256 public accruedFees;
     /// @notice The most USDG one mint may spend.
     uint256 public maxMintPerTx;
     /// @notice Minting stops when the reserves of all credits together would pass this much USDG.
@@ -78,7 +89,10 @@ contract RiptydeVault is Ownable2Step, Pausable, ReentrancyGuard {
     event Minted(address indexed account, address indexed creditToken, uint256 usdgIn, uint256 creditsOut, uint256 fee);
     event Redeemed(address indexed account, address indexed creditToken, uint256 creditsIn, uint256 usdgOut, uint256 fee);
     event RedeemedForVendor(address indexed account, address indexed vendor, address indexed creditToken, uint256 creditsIn, uint256 usdgOut);
+    event FeesClaimed(address indexed recipient, uint256 amount);
     event FeeChanged(uint256 feeBps);
+    event TreasuryShareChanged(uint256 treasuryShareBps);
+    event FeeRecipientChanged(address indexed feeRecipient);
     event LimitsChanged(uint256 maxMintPerTx, uint256 maxVaultUsdgCap);
     event VendorChanged(address indexed vendor, bool allowed);
 
@@ -89,6 +103,8 @@ contract RiptydeVault is Ownable2Step, Pausable, ReentrancyGuard {
     error AboveMintLimit();
     error AboveVaultCap();
     error FeeTooHigh();
+    error ShareTooHigh();
+    error NothingToClaim();
     error BadAddress();
     error WrongDecimals();
 
@@ -96,6 +112,8 @@ contract RiptydeVault is Ownable2Step, Pausable, ReentrancyGuard {
         if (usdg_.code.length == 0) revert BadAddress();
         if (IERC20Metadata(usdg_).decimals() != 6) revert WrongDecimals();
         usdg = IERC20(usdg_);
+        feeRecipient = owner_;
+        emit FeeRecipientChanged(owner_);
         maxMintPerTx = maxMintPerTx_;
         maxVaultUsdgCap = maxVaultUsdgCap_;
         emit LimitsChanged(maxMintPerTx_, maxVaultUsdgCap_);
@@ -124,8 +142,9 @@ contract RiptydeVault is Ownable2Step, Pausable, ReentrancyGuard {
         if (out == 0) revert AmountTooSmall();
         if (out < minCreditsOut) revert BelowMinimum(out);
         if (totalReserve + usdgAmount > maxVaultUsdgCap) revert AboveVaultCap();
-        credit.reserve += usdgAmount;
-        totalReserve += usdgAmount;
+        uint256 kept = usdgAmount - _accrue(fee);
+        credit.reserve += kept;
+        totalReserve += kept;
         credit.fees += fee;
         credit.buys += 1;
         credit.usdgIn += usdgAmount;
@@ -155,14 +174,32 @@ contract RiptydeVault is Ownable2Step, Pausable, ReentrancyGuard {
         (out, fee) = _quoteRedeem(credit, amount);
         if (out == 0) revert AmountTooSmall();
         if (out < minUsdgOut) revert BelowMinimum(out);
-        credit.reserve -= out;
-        totalReserve -= out;
+        uint256 leaving = out + _accrue(fee);
+        credit.reserve -= leaving;
+        totalReserve -= leaving;
         credit.fees += fee;
         credit.sells += 1;
         credit.usdgOut += out;
         credit.token.burn(msg.sender, amount);
         usdg.safeTransfer(msg.sender, out);
         emit Redeemed(msg.sender, creditToken, amount, out, fee);
+    }
+
+    /// @dev Sets the treasury's part of a fee aside and returns it. It rounds down, so any remainder backs the credits.
+    function _accrue(uint256 fee) private returns (uint256 treasury) {
+        treasury = (fee * treasuryShareBps) / BPS;
+        accruedFees += treasury;
+    }
+
+    /// @notice Sends the treasury's fees to `feeRecipient`, and nothing else. Anyone may call it, because the money can
+    /// only go there.
+    function claimFees() external nonReentrant returns (uint256 amount) {
+        amount = accruedFees;
+        if (amount == 0) revert NothingToClaim();
+        accruedFees = 0;
+        address recipient = feeRecipient;
+        usdg.safeTransfer(recipient, amount);
+        emit FeesClaimed(recipient, amount);
     }
 
     // --- Reading -------------------------------------------------------------------------------------------------
@@ -192,7 +229,7 @@ contract RiptydeVault is Ownable2Step, Pausable, ReentrancyGuard {
                 balance: credit.token.balanceOf(user)
             });
         }
-        status = Status(usdg.balanceOf(user), usdg.allowance(user, address(this)), feeBps, maxMintPerTx, maxVaultUsdgCap, totalReserve, paused());
+        status = Status(usdg.balanceOf(user), usdg.allowance(user, address(this)), feeBps, maxMintPerTx, maxVaultUsdgCap, totalReserve, accruedFees, treasuryShareBps, paused());
     }
 
     function _credit(address creditToken) private view returns (Credit storage) {
@@ -239,6 +276,21 @@ contract RiptydeVault is Ownable2Step, Pausable, ReentrancyGuard {
         if (newFeeBps > MAX_FEE_BPS) revert FeeTooHigh();
         feeBps = newFeeBps;
         emit FeeChanged(newFeeBps);
+    }
+
+    /// @notice Changes the split of later fees. Fees already set aside stay with the treasury.
+    function setTreasuryShareBps(uint256 newTreasuryShareBps) external onlyOwner {
+        if (newTreasuryShareBps > BPS) revert ShareTooHigh();
+        treasuryShareBps = newTreasuryShareBps;
+        emit TreasuryShareChanged(newTreasuryShareBps);
+    }
+
+    /// @notice Changes who receives the treasury's fees, including those not claimed yet.
+    /// @dev Fees sent to this contract would be stuck, so it cannot be the recipient.
+    function setFeeRecipient(address newFeeRecipient) external onlyOwner {
+        if (newFeeRecipient == address(0) || newFeeRecipient == address(this)) revert BadAddress();
+        feeRecipient = newFeeRecipient;
+        emit FeeRecipientChanged(newFeeRecipient);
     }
 
     function setLimits(uint256 newMaxMintPerTx, uint256 newMaxVaultUsdgCap) external onlyOwner {
