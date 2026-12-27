@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { getAddress, isAddress, zeroAddress, type Abi, type Address, type Hex } from "viem";
+import { getAddress, type Abi, type Address, type Hex } from "viem";
 import { deployContract, simulateContract, waitForTransactionReceipt, writeContract } from "wagmi/actions";
 import { PROVIDERS, USDG_ADDRESS, explorerAddress, robinhoodChain } from "@/config/network";
-import { escrowAbi, vaultAbi } from "@/contracts/abi";
+import { vaultAbi } from "@/contracts/abi";
 import { wagmiConfig } from "@/lib/chain";
 import { FlowError } from "@/lib/errors";
 import { useAction } from "@/lib/store";
@@ -13,14 +13,13 @@ import { useAuth } from "../auth";
 import { ActionNotice, BusyLabel, ExternalLink, PageTitle } from "../ui";
 
 const chainId = robinhoodChain.id;
-/** Whole USDG. Small on purpose until the contracts are audited. The owner can change both later with setLimits. */
+/** Whole USDG. Small on purpose until the Vault is audited. The owner can change both later with setLimits. */
 const MAX_MINT = 500n;
 const MAX_VAULT = 10_000n;
 
 interface Progress {
   vault?: { address: Address; block: bigint };
   vendors: Address[];
-  escrow?: Address;
 }
 
 async function deploy(account: Address, abi: Abi, bytecode: Hex, args: readonly unknown[]): Promise<{ address: Address; block: bigint }> {
@@ -41,26 +40,24 @@ async function deploy(account: Address, abi: Abi, bytecode: Hex, args: readonly 
 export function DeployView() {
   const { address: account, openWallet } = useAuth();
   const { status, busy, run } = useAction();
-  const [arbiter, setArbiter] = useState("");
   const [progress, setProgress] = useState<Progress>({ vendors: [] });
   const [step, setStep] = useState("");
-  const arbiterProblem = isAddress(arbiter.trim()) && arbiter.trim() !== zeroAddress ? null : "Enter the full address of the arbiter.";
-  const done = Boolean(progress.escrow);
+  const done = progress.vendors.length === 2;
 
   const start = () => {
-    if (!account || arbiterProblem) return;
+    if (!account) return;
     // Each finished step is kept, so pressing the button again after a problem carries on from there.
     let current = progress;
     const keep = (next: Partial<Progress>) => setProgress((current = { ...current, ...next }));
     void run(async () => {
-      const { vaultBytecode, escrowBytecode } = await import("@/contracts/bytecode");
+      const { vaultBytecode } = await import("@/contracts/bytecode");
       if (!current.vault) {
-        setStep("1 of 4: deploy the Vault");
+        setStep("1 of 3: deploy the Vault");
         keep({ vault: await deploy(account, vaultAbi as Abi, vaultBytecode, [USDG_ADDRESS, account, MAX_MINT * 1_000_000n, MAX_VAULT * 1_000_000n]) });
       }
       for (const [index, { name, payTo }] of [PROVIDERS.texel, PROVIDERS.latens].entries()) {
         if (current.vendors.includes(payTo)) continue;
-        setStep(`${index + 2} of 4: approve ${name}`);
+        setStep(`${index + 2} of 3: approve ${name}`);
         let hash: Hex;
         try {
           const { request } = await simulateContract(wagmiConfig, { address: current.vault!.address, abi: vaultAbi, functionName: "setVendor", args: [payTo, true], account: await connectedAccount(account), chainId });
@@ -71,38 +68,28 @@ export function DeployView() {
         await confirmTransaction(hash);
         keep({ vendors: [...current.vendors, payTo] });
       }
-      if (!current.escrow) {
-        setStep("4 of 4: deploy the escrow");
-        keep({ escrow: (await deploy(account, escrowAbi as Abi, escrowBytecode, [USDG_ADDRESS, account, getAddress(arbiter.trim())])).address });
-      }
-      return "Both contracts are deployed.";
+      return "The Vault is deployed, and Texel and LATENS are approved.";
     });
   };
 
   const settings = progress.vault && [
     `NEXT_PUBLIC_VAULT_ADDRESS=${progress.vault.address}`,
-    ...(progress.escrow ? [`NEXT_PUBLIC_ESCROW_ADDRESS=${progress.escrow}`] : []),
     `NEXT_PUBLIC_USDG_ADDRESS=${USDG_ADDRESS}`,
     `NEXT_PUBLIC_DEPLOY_BLOCK=${progress.vault.block}`,
   ].join("\n");
 
   return (
     <>
-      <PageTitle title="Deploy the contracts">
-        Puts the Vault and the rental escrow on {robinhoodChain.name} (chain ID {chainId}). Your wallet asks you to approve four transactions, paid with real ETH. The wallet you use becomes the owner.
+      <PageTitle title="Deploy the Vault">
+        Puts the Vault on {robinhoodChain.name} (chain ID {chainId}), then approves Texel and LATENS. Your wallet asks you to approve three transactions, paid with real ETH. The wallet you use becomes the owner.
       </PageTitle>
       <div className="panel-lift grid max-w-2xl gap-4 p-4 sm:p-7">
-        <p className="rounded-2xl bg-sunken p-4">The Vault starts with a limit of {String(MAX_MINT)} USDG a purchase and {MAX_VAULT.toLocaleString("en-US")} USDG in total. Keep them low until the contracts have been audited.</p>
+        <p className="rounded-2xl bg-sunken p-4">The Vault starts with a limit of {String(MAX_MINT)} USDG a purchase and {MAX_VAULT.toLocaleString("en-US")} USDG in total. Keep them low until it has been audited.</p>
+        <p className="rounded-2xl bg-sunken p-4">Each purchase and redemption pays a 0.25% fee. All of it is set aside for the owner&apos;s wallet, apart from the reserves that back the credits. The owner can change the split and the wallet later.</p>
         {account ? (
           <>
             <p className="break-all">Owner: <code className="font-mono text-sm">{account}</code></p>
-            <div>
-              <label htmlFor="arbiter" className="font-semibold">Arbiter address</label>
-              <p id="arbiter-help" className="mt-1 mb-2 text-sm text-muted">This wallet confirms that escrow rentals started, and settles them. Use a different wallet from the owner.</p>
-              <input id="arbiter" className="input font-mono text-sm" autoComplete="off" spellCheck={false} placeholder="0x…" value={arbiter} disabled={busy || done} aria-describedby="arbiter-help" onChange={(event) => setArbiter(event.target.value)} />
-              <p className="mt-1 font-medium text-bad empty:hidden">{arbiter && arbiterProblem}</p>
-            </div>
-            <button type="button" className="btn btn-primary" disabled={busy || done || Boolean(arbiterProblem)} onClick={start}>
+            <button type="button" className="btn btn-primary" disabled={busy || done} onClick={start}>
               <BusyLabel busy={busy} working={step}>{progress.vault && !done ? "Carry on" : `Deploy to ${robinhoodChain.name}`}</BusyLabel>
             </button>
           </>

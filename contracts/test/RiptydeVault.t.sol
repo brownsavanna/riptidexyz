@@ -49,7 +49,8 @@ contract RiptydeVaultTest is VaultBase {
         }
         check(status.usdg == 1_000e6 && status.feeBps == 25 && !status.mintPaused, "status");
         check(status.maxMintPerTx == 1_000e6 && status.maxVaultUsdgCap == 5_000e6, "limits");
-        check(vault.owner() == OWNER, "owner");
+        check(status.accruedFees == 0 && status.treasuryShareBps == 10_000, "fee split");
+        check(vault.owner() == OWNER && vault.feeRecipient() == OWNER, "owner");
     }
 
     function testRefusesABadUsdgAddress() public {
@@ -65,21 +66,126 @@ contract RiptydeVaultTest is VaultBase {
         uint256 out = vault.mint(credit[0], 100e6, 0);
         check(out == uint256(99_750_000) * 1e6 / 2_460_000, "out");
         (RiptydeVault.CreditView[5] memory list, RiptydeVault.Status memory status) = vault.snapshot(ANA);
-        check(list[0].reserve == 100e6 && list[0].fees == 250_000, "the fee stays in the reserve");
+        check(list[0].reserve == 99_750_000 && list[0].fees == 250_000, "the fee is not in the reserve");
+        check(status.accruedFees == 250_000 && usdg.balanceOf(address(vault)) == 100e6, "the fee is set aside");
         check(list[0].balance == out && list[0].supply == out && list[0].buys == 1, "credits");
-        check(status.usdg == 900e6 && status.totalReserve == 100e6, "usdg");
+        check(status.usdg == 900e6 && status.totalReserve == 99_750_000, "usdg");
     }
 
     function testRedeemMatchesTheFormula() public {
         vm.startPrank(ANA);
         uint256 bought = vault.mint(credit[3], 500e6, 0);
-        uint256 gross = bought * (500e6 + 1_320e6) / (bought + 1_000e6);
+        uint256 gross = bought * (498_750_000 + 1_320e6) / (bought + 1_000e6);
         uint256 fee = (gross * 25 + 9_999) / 10_000;
         uint256 out = vault.redeemUsdg(credit[3], bought, 0);
         check(out == gross - fee, "out");
         check(CreditToken(credit[3]).totalSupply() == 0, "supply");
         check(usdg.balanceOf(ANA) == 500e6 + out, "paid to the caller");
-        check(usdg.balanceOf(address(vault)) == vault.totalReserve(), "reserve");
+        check(vault.totalReserve() == 498_750_000 - gross, "the fee left the reserve");
+        check(vault.accruedFees() == 1_250_000 + fee, "both fees are set aside");
+        check(usdg.balanceOf(address(vault)) == vault.totalReserve() + vault.accruedFees(), "reserve");
+    }
+
+    function _share(uint256 shareBps) private {
+        vm.prank(OWNER);
+        vault.setTreasuryShareBps(shareBps);
+    }
+
+    function testTreasuryShareSplitsOnlyTheFee() public {
+        uint256[5] memory shares = [uint256(0), 1, 3_333, 5_000, 10_000];
+        for (uint256 i = 0; i < 5; ++i) {
+            deployVault(1_000e6, 5_000e6);
+            fund(ANA);
+            (uint256 quoted,) = vault.quoteMint(credit[0], 100_000_001);
+            _share(shares[i]);
+            vm.prank(ANA);
+            uint256 out = vault.mint(credit[0], 100_000_001, 0);
+            check(out == quoted, "the split does not change what a buyer gets");
+            // 0.25% of 100.000001 USDG, rounded up.
+            uint256 treasury = uint256(250_001) * shares[i] / 10_000;
+            check(vault.accruedFees() == treasury, "mint share, rounded down");
+            check(vault.totalReserve() == 100_000_001 - treasury, "the rest backs the credit");
+
+            uint256 before = vault.totalReserve();
+            (uint256 paid, uint256 fee) = vault.quoteRedeem(credit[0], out / 3);
+            vm.prank(ANA);
+            check(vault.redeemUsdg(credit[0], out / 3, 0) == paid, "seller gets the quote");
+            uint256 second = fee * shares[i] / 10_000;
+            check(vault.accruedFees() == treasury + second, "redeem share");
+            check(vault.totalReserve() == before - paid - second, "reserve after redeeming");
+            check(usdg.balanceOf(address(vault)) == vault.totalReserve() + vault.accruedFees(), "nothing is lost");
+        }
+    }
+
+    function testChangingTheShareLeavesEarlierFeesAlone() public {
+        vm.prank(ANA);
+        vault.mint(credit[0], 100e6, 0);
+        _share(5_000);
+        check(vault.accruedFees() == 250_000, "already set aside");
+        vm.prank(ANA);
+        vault.mint(credit[0], 100e6, 0);
+        check(vault.accruedFees() == 375_000 && vault.totalReserve() == 199_625_000, "half of the second fee");
+        vm.prank(OWNER);
+        vm.expectRevert(RiptydeVault.ShareTooHigh.selector);
+        vault.setTreasuryShareBps(10_001);
+    }
+
+    function testClaimSendsOnlyTheFeesToTheRecipient() public {
+        vm.expectRevert(RiptydeVault.NothingToClaim.selector);
+        vault.claimFees();
+        vm.prank(ANA);
+        uint256 out = vault.mint(credit[0], 1_000e6, 0);
+        // USDG sent by mistake is not a fee, so it cannot be claimed.
+        vm.prank(BEN);
+        usdg.transfer(address(vault), 7e6);
+        uint256 reserve = vault.totalReserve();
+        (uint256 worth,) = vault.quoteRedeem(credit[0], out);
+        uint256 bens = usdg.balanceOf(BEN);
+        // Anyone may call it, and gains nothing.
+        vm.prank(BEN);
+        check(vault.claimFees() == 2_500_000, "claimed");
+        check(usdg.balanceOf(OWNER) == 2_500_000 && usdg.balanceOf(BEN) == bens, "only the recipient is paid");
+        check(vault.accruedFees() == 0 && vault.totalReserve() == reserve, "the backing is untouched");
+        (uint256 still,) = vault.quoteRedeem(credit[0], out);
+        check(still == worth, "the price is untouched");
+        check(usdg.balanceOf(address(vault)) == reserve + 7e6, "the rest stays");
+        vm.expectRevert(RiptydeVault.NothingToClaim.selector);
+        vault.claimFees();
+        vm.prank(ANA);
+        check(vault.redeemUsdg(credit[0], out, 0) == worth, "everyone can still leave");
+    }
+
+    function testFeeRecipientCanChange() public {
+        vm.prank(ANA);
+        vault.mint(credit[0], 100e6, 0);
+        vm.startPrank(OWNER);
+        vm.expectRevert(RiptydeVault.BadAddress.selector);
+        vault.setFeeRecipient(address(0));
+        vm.expectRevert(RiptydeVault.BadAddress.selector);
+        vault.setFeeRecipient(address(vault));
+        vault.setFeeRecipient(VENDOR);
+        vm.stopPrank();
+        check(vault.feeRecipient() == VENDOR, "changed");
+        vault.claimFees();
+        check(usdg.balanceOf(VENDOR) == 250_000 && usdg.balanceOf(OWNER) == 0, "the new recipient is paid");
+    }
+
+    function testFeesNeverBlockTrading() public {
+        vm.prank(ANA);
+        uint256 out = vault.mint(credit[0], 100e6, 0);
+        usdg.setFrozen(OWNER, true);
+        vm.expectRevert(MockUsdg.Frozen.selector);
+        vault.claimFees();
+        check(vault.accruedFees() == 250_000, "still owed");
+        vm.startPrank(ANA);
+        vault.redeemUsdg(credit[0], out / 2, 0);
+        vault.mint(credit[0], 10e6, 0);
+        vm.stopPrank();
+        // Claiming works while minting is paused.
+        usdg.setFrozen(OWNER, false);
+        vm.prank(OWNER);
+        vault.pause();
+        check(vault.claimFees() > 250_000, "claimed while paused");
     }
 
     function testMinimumProtectsBothSides() public {
@@ -131,9 +237,12 @@ contract RiptydeVaultTest is VaultBase {
         vm.expectRevert(RiptydeVault.AboveMintLimit.selector);
         vault.mint(credit[0], 600e6 + 1, 0);
         vault.mint(credit[0], 600e6, 0);
+        // Fees set aside for the treasury do not use up the cap.
+        uint256 room = 1_000e6 - 598_500_000;
         vm.expectRevert(RiptydeVault.AboveVaultCap.selector);
-        vault.mint(credit[1], 400e6 + 1, 0);
-        vault.mint(credit[1], 400e6, 0);
+        vault.mint(credit[1], room + 1, 0);
+        vault.mint(credit[1], room - 2e6, 0);
+        check(vault.totalReserve() <= 1_000e6, "cap");
         vm.stopPrank();
         // Lowering the cap below what is held stops minting but never redeeming.
         vm.prank(OWNER);
@@ -197,6 +306,10 @@ contract RiptydeVaultTest is VaultBase {
         vm.expectRevert(denied);
         vault.setFeeBps(0);
         vm.expectRevert(denied);
+        vault.setTreasuryShareBps(0);
+        vm.expectRevert(denied);
+        vault.setFeeRecipient(ANA);
+        vm.expectRevert(denied);
         vault.setLimits(1, 1);
         vm.expectRevert(denied);
         vault.setVendor(ANA, true);
@@ -209,6 +322,7 @@ contract RiptydeVaultTest is VaultBase {
         vm.prank(ANA);
         vault.acceptOwnership();
         check(vault.owner() == ANA, "accepted");
+        check(vault.feeRecipient() == OWNER, "the recipient moves only with setFeeRecipient");
     }
 
     function testOnlyTheVaultMintsAndBurns() public {
@@ -237,14 +351,22 @@ contract RiptydeVaultTest is VaultBase {
         vm.prank(ANA);
         vault.mint(credit[0], 1e6, 0);
         check(!usdg.callbackSucceeded(), "re-entered from mint");
+        usdg.attack(address(vault), abi.encodeCall(vault.claimFees, ()));
+        vm.prank(ANA);
+        vault.redeemUsdg(credit[0], out / 4, 0);
+        check(!usdg.callbackSucceeded(), "claimed during a redeem");
+        usdg.attack(address(vault), abi.encodeCall(vault.claimFees, ()));
+        vault.claimFees();
+        check(!usdg.callbackSucceeded(), "claimed twice");
     }
 
-    function testFuzzRoundTripNeverProfits(uint256 id, uint256 amount, uint256 other, uint256 fee) public {
+    function testFuzzRoundTripNeverProfits(uint256 id, uint256 amount, uint256 other, uint256 fee, uint256 share) public {
         id %= 5;
         amount = 10 + amount % 999e6;
         other = 10 + other % 999e6;
         vm.prank(OWNER);
         vault.setFeeBps(fee % 201);
+        _share(share % 10_001);
         vm.prank(BEN);
         vault.mint(credit[id], other, 0);
         vm.startPrank(ANA);
@@ -284,6 +406,20 @@ contract Trader is Base {
         vm.prank(OWNER);
         vault.setFeeBps(fee % 201);
     }
+
+    function changeShare(uint256 share) external {
+        vm.prank(OWNER);
+        vault.setTreasuryShareBps(share % 10_001);
+    }
+
+    /// @dev The invariant test expects the recipient to hold exactly what was claimed.
+    uint256 public claimed;
+
+    function claim() external {
+        try vault.claimFees() returns (uint256 amount) {
+            claimed += amount;
+        } catch {}
+    }
 }
 
 contract RiptydeVaultInvariantTest is VaultBase {
@@ -300,7 +436,7 @@ contract RiptydeVaultInvariantTest is VaultBase {
         targets[0] = address(trader);
     }
 
-    /// @dev The Vault holds exactly its reserves, and every credit can be redeemed at or above its starting price.
+    /// @dev The Vault holds exactly its reserves and the unclaimed fees, claiming pays out nothing else, and every credit can be redeemed at or above its starting price.
     function invariant_everyCreditIsBacked() public view {
         (RiptydeVault.CreditView[5] memory list, RiptydeVault.Status memory status) = vault.snapshot(address(0));
         uint256 owed;
@@ -310,6 +446,7 @@ contract RiptydeVaultInvariantTest is VaultBase {
             (uint256 out, uint256 fee) = vault.quoteRedeem(list[id].token, list[id].supply);
             check(out + fee <= list[id].reserve, "cannot redeem all");
         }
-        check(status.totalReserve == owed && usdg.balanceOf(address(vault)) == owed, "missing money");
+        check(status.totalReserve == owed && usdg.balanceOf(address(vault)) == owed + status.accruedFees, "missing money");
+        check(usdg.balanceOf(OWNER) == trader.claimed(), "the owner got more than the fees");
     }
 }

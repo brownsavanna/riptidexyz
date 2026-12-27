@@ -2,7 +2,6 @@
 pragma solidity 0.8.28;
 
 import {DeployMainnet} from "../script/DeployMainnet.s.sol";
-import {RentalEscrow} from "../src/RentalEscrow.sol";
 import {RiptydeVault} from "../src/RiptydeVault.sol";
 import {Base, MockUsdg} from "./Base.sol";
 
@@ -14,7 +13,6 @@ contract DeployMainnetTest is Base {
         vm.setEnv("USDG_ADDRESS", vm.toString(usdg));
         vm.setEnv("TEXEL_VENDOR", vm.toString(texel));
         vm.setEnv("LATENS_VENDOR", vm.toString(latens));
-        vm.setEnv("ARBITER_ADDRESS", vm.toString(BEN));
         DeployMainnet script = new DeployMainnet();
 
         vm.chainId(46_630);
@@ -22,10 +20,12 @@ contract DeployMainnetTest is Base {
         script.run();
 
         vm.chainId(4663);
-        (RiptydeVault vault, RentalEscrow escrow) = script.run();
-        check(address(vault.usdg()) == usdg && address(escrow.usdg()) == usdg, "usdg");
+        RiptydeVault vault = script.run();
+        check(address(vault.usdg()) == usdg, "usdg");
         check(vault.isVendor(texel) && vault.isVendor(latens), "vendors");
         check(vault.maxMintPerTx() == 500e6 && vault.maxVaultUsdgCap() == 10_000e6, "limits");
-        check(escrow.arbiter() == BEN && escrow.owner() == vault.owner(), "roles");
+        check(vault.owner() != address(0) && vault.feeRecipient() == vault.owner(), "the deployer gets the fees");
+        check(vault.feeBps() == 25 && vault.treasuryShareBps() == 10_000 && vault.accruedFees() == 0, "fee split");
+        check(!vault.paused(), "open");
     }
 }

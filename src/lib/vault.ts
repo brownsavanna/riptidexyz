@@ -1,6 +1,7 @@
 import { zeroAddress, type Address, type Hex } from "viem";
 import { readContract, simulateContract, writeContract } from "wagmi/actions";
 import { PROVIDERS, robinhoodChain, type ProviderId } from "@/config/network";
+import { SITE } from "@/config/site";
 import { vaultAbi } from "@/contracts/abi";
 import type { CreditSymbol } from "@/data/credits";
 import { wagmiConfig } from "./chain";
@@ -29,6 +30,10 @@ export interface VaultSnapshot {
   maxMintPerTx: bigint;
   maxVaultUsdgCap: bigint;
   totalReserve: bigint;
+  /** Treasury fees waiting to be claimed. Not part of any reserve. */
+  accruedFees: bigint;
+  /** The part of each fee that goes to the treasury, out of 10,000. */
+  treasuryShareBps: bigint;
   mintPaused: boolean;
 }
 
@@ -42,6 +47,12 @@ export async function readVault(vault: Address, account: Address = zeroAddress):
 const ONE = 1_000_000n;
 const VIRTUAL_CREDITS = 1_000n * ONE;
 const feeOf = (amount: bigint, feeBps: bigint) => (amount * feeBps + 9_999n) / 10_000n;
+/** Where each fee goes now, as a sentence that follows one about the fee. */
+export function feeSplit(treasuryShareBps: bigint) {
+  if (treasuryShareBps === 0n) return "All of it stays in that credit's reserve and slowly raises its backing.";
+  if (treasuryShareBps === 10_000n) return `All of it goes to ${SITE.name}, so it does not add to the backing.`;
+  return `${Number(treasuryShareBps) / 100}% of it goes to ${SITE.name}. The rest stays in that credit's reserve and slowly raises its backing.`;
+}
 type Priced = Pick<ChainCredit, "reserve" | "supply" | "startPrice">;
 export type Side = "buy" | "sell";
 

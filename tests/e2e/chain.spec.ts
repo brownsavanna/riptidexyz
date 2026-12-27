@@ -1,18 +1,21 @@
 import type { Page } from "@playwright/test";
-import { createPublicClient, encodeFunctionData, erc20Abi, getAddress, http, parseSignature, type Address, type Hex } from "viem";
+import { createPublicClient, encodeDeployData, encodeFunctionData, erc20Abi, getAddress, http, parseSignature, type Address, type Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
-import { escrowAbi } from "../../src/contracts/abi";
+import { escrowAbi, vaultAbi } from "../../src/contracts/abi";
+import { escrowBytecode } from "../../src/contracts/bytecode";
 import { SSH_KEY, USDG, base64, latensChallenge, texelChallenge } from "../unit/fixtures";
 import { LATENS, RPC, TEXEL, connect, expect, mockOffers, test } from "./helpers";
 
 /**
  * Real transactions against a private copy of Robinhood Chain on this computer, with the real USDG and LATENS contracts:
  *   anvil --fork-url https://rpc.mainnet.chain.robinhood.com --chain-id 4663 --port 8599
- * The website must be built with NEXT_PUBLIC_RPC_URL and both contract addresses pointing at it. Only the answers of the
+ * The website must be built with NEXT_PUBLIC_RPC_URL and both contract addresses pointing at it. The deploy
+ * page puts the Vault there as OWNER's first transaction, and the escrow test deploys the escrow as ESCROW_DEPLOYER's. Only the answers of the
  * Texel and LATENS websites are stand-ins. Skipped unless CHAIN_TEST_RPC is set.
  */
 const DEPLOY_URL = process.env.CHAIN_TEST_DEPLOY_URL ?? "";
 const OWNER = "0x00000000000000000000000000000000000A11cE";
+const ESCROW_DEPLOYER = "0x0000000000000000000000000000000000E5C404";
 const VAULT = process.env.NEXT_PUBLIC_VAULT_ADDRESS as Address;
 const ESCROW = process.env.NEXT_PUBLIC_ESCROW_ADDRESS as Address;
 test.skip(!RPC, "needs a private copy of the network");
@@ -63,23 +66,31 @@ async function installWallet(page: Page, account: Address, sign?: (typed: string
 }
 const sent = (page: Page) => page.evaluate(() => (window as unknown as { testWallet: { sent: number } }).testWallet.sent);
 const decline = (page: Page, value: boolean) => page.evaluate((next) => Object.assign((window as unknown as { testWallet: object }).testWallet, { decline: next }), value);
+const send = async (from: Address, to: Address | undefined, data: Hex) => {
+  await rpc("anvil_impersonateAccount", from);
+  await rpc("anvil_setBalance", from, "0x8ac7230489e80000");
+  const hash = (await rpc("eth_sendTransaction", { from, to, data })) as Hex;
+  expect((await client.waitForTransactionReceipt({ hash })).status).toBe("success");
+};
+const readVault = (functionName: "accruedFees" | "totalReserve" | "feeRecipient" | "owner" | "treasuryShareBps") => client.readContract({ address: VAULT, abi: vaultAbi, functionName });
 const newWallet = () => privateKeyToAccount(generatePrivateKey());
 
-test("the owner deploys and sets up both contracts from their wallet", async ({ page, isMobile }) => {
+test("the owner deploys and sets up the Vault from their wallet", async ({ page, isMobile }) => {
   test.skip(!DEPLOY_URL || isMobile, "needs npm run deploy:page");
   await installWallet(page, OWNER);
   await page.goto(`${DEPLOY_URL}/deploy`);
   await page.getByRole("button", { name: "Choose a wallet" }).click();
   await page.getByRole("button", { name: "Test Wallet" }).click();
-  await expect(page.getByRole("button", { name: "Deploy to Robinhood Chain" })).toBeDisabled();
-  await page.getByLabel("Arbiter address").fill(newWallet().address);
   await page.getByRole("button", { name: "Deploy to Robinhood Chain" }).click();
-  await expect(page.getByText("Both contracts are deployed.")).toBeVisible({ timeout: 60_000 });
-  expect(await sent(page)).toBe(4);
+  await expect(page.getByText("The Vault is deployed, and Texel and LATENS are approved.")).toBeVisible({ timeout: 60_000 });
+  expect(await sent(page)).toBe(3);
   const shown = page.getByTestId("deployed");
   await expect(shown).toContainText(`NEXT_PUBLIC_VAULT_ADDRESS=${VAULT}`);
-  await expect(shown).toContainText(`NEXT_PUBLIC_ESCROW_ADDRESS=${ESCROW}`);
+  await expect(shown).not.toContainText("ESCROW");
   await expect(shown).toContainText(/NEXT_PUBLIC_DEPLOY_BLOCK=\d+/);
+  expect([await readVault("owner"), await readVault("feeRecipient")]).toEqual([getAddress(OWNER), getAddress(OWNER)]);
+  expect(await readVault("treasuryShareBps")).toBe(10_000n);
+  for (const vendor of [TEXEL, LATENS]) expect(await client.readContract({ address: VAULT, abi: vaultAbi, functionName: "isVendor", args: [vendor as Address] })).toBe(true);
 });
 
 test("a wallet buys credits, redeems them and appears in the activity", async ({ page }) => {
@@ -120,6 +131,17 @@ test("a wallet buys credits, redeems them and appears in the activity", async ({
   await expect(page.getByRole("region", { name: "Live scoreboard" })).toContainText(/Redemptions\s*[1-9]/);
   await page.goto("/liquidity");
   await expect(page.getByRole("region", { name: "SURGE" })).toContainText("Backing");
+  await expect(page.getByText("All of it goes to Riptyde, so it does not add to the backing.")).toBeVisible();
+});
+
+test("claiming sends the fees, and nothing else, to the fee recipient", async () => {
+  const [fees, reserve, before, held] = [(await readVault("accruedFees")) as bigint, await readVault("totalReserve"), await usdg(OWNER), await usdg(VAULT)];
+  // 0.25% of the 100 USDG purchase, and of the redemption after it.
+  expect(fees).toBeGreaterThan(490_000n);
+  expect(held).toBe((reserve as bigint) + fees);
+  await send(newWallet().address, VAULT, encodeFunctionData({ abi: vaultAbi, functionName: "claimFees" }));
+  expect((await usdg(OWNER)) - before).toBe(fees);
+  expect([await readVault("accruedFees"), await readVault("totalReserve"), await usdg(VAULT)]).toEqual([0n, reserve, reserve]);
 });
 
 test("a signed USDG payment starts a Texel GPU, and the real USDG contract accepts it", async ({ page }) => {
@@ -237,12 +259,7 @@ test("a renter takes a payment back from our own escrow before the GPU starts", 
   await mockOffers(page);
   const [renter, operator] = [newWallet().address, newWallet().address];
   await installWallet(page, renter);
-  await rpc("anvil_impersonateAccount", operator);
-  await rpc("anvil_setBalance", operator, "0x8ac7230489e80000");
-  const send = async (from: Address, to: Address, data: Hex) => {
-    const hash = (await rpc("eth_sendTransaction", { from, to, data })) as Hex;
-    expect((await client.waitForTransactionReceipt({ hash })).status).toBe("success");
-  };
+  if (!(await client.getCode({ address: ESCROW }))) await send(ESCROW_DEPLOYER, undefined, encodeDeployData({ abi: escrowAbi, bytecode: escrowBytecode, args: [USDG, OWNER, newWallet().address] }));
   const { timestamp } = await client.getBlock();
   await send(operator, ESCROW, encodeFunctionData({ abi: escrowAbi, functionName: "setTerms", args: [true, 0] }));
   await send(renter, USDG, encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [ESCROW, 25_000_000n] }));

@@ -24,7 +24,7 @@ export function Scoreboard({ strip }: { strip?: boolean }) {
     ["Credit mints", String(sum("buys")), `${money("usdgIn")} paid in`],
     ["Redemptions", String(sum("sells")), `${money("usdgOut")} paid out`],
     ["Reserves", money("reserve"), "backing every credit"],
-    ["Fees", money("fees"), "kept in the reserves"],
+    ["Fees", money("fees"), "charged since the Vault opened"],
   ];
   return (
     <section aria-label="Live scoreboard" className={strip ? "" : "mb-8"}>
