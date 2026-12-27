@@ -8,7 +8,7 @@ test("the live scoreboard counts sample activity and updates after a trade", asy
   await expect(board.getByText("Sample data")).toBeVisible();
   await signIn(page);
   await page.goto("/trade");
-  await page.getByRole("button", { name: "Buy SURGE" }).click();
+  await page.getByRole("button", { name: /^(Mint|Buy) SURGE Credits$/ }).click();
   await expect(page.getByText(/^Bought\./)).toBeVisible();
   await page.goto("/activity");
   await expect(swaps).toContainText("244.20 USDG traded");

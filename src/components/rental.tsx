@@ -4,7 +4,7 @@ import { usdg } from "@/lib/format";
 import { Notice } from "./ui";
 
 const STATUS: Record<RentalStatus, { label: string; style: string }> = {
-  paid: { label: "Paid", style: "bg-sunken text-ink" },
+  paid: { label: "Paid", style: "bg-blush text-blush-ink" },
   starting: { label: "Starting", style: "bg-warn-soft text-warn" },
   running: { label: "Running", style: "bg-good-soft text-good" },
   ended: { label: "Ended", style: "bg-sunken text-muted" },
@@ -12,7 +12,7 @@ const STATUS: Record<RentalStatus, { label: string; style: string }> = {
 };
 
 export function RentalStatusBadge({ status }: { status: RentalStatus }) {
-  return <span className={`rounded px-2 py-1 text-sm font-bold ${STATUS[status].style}`}>{STATUS[status].label}</span>;
+  return <span className={`rounded-full px-3 py-1 text-sm font-semibold ${STATUS[status].style}`}>{STATUS[status].label}</span>;
 }
 
 /** What happened to a rental that is over. Only a failed GPU pays out the operator's deposit. */

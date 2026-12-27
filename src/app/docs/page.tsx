@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { LogoMark } from "@/components/Logo";
 import { PageTitle, SampleTag } from "@/components/ui";
 import { SITE } from "@/config/site";
 import { AUTO_REFUND_MS, CREDITS, PLACEHOLDER_CONTRACTS, RESERVATION_FEE_RATE, RESERVATION_MINUTES, SEED_THRESHOLD } from "@/data/mockData";
@@ -46,17 +47,18 @@ function Facts({ rows }: { rows: readonly (readonly [string, ReactNode])[] }) {
   );
 }
 
-const Bullets = ({ items }: { items: string[] }) => <ul className="grid list-disc gap-2 pl-5 marker:text-coral">{items.map((item) => <li key={item}>{item}</li>)}</ul>;
-const Code = ({ children }: { children: string }) => <pre className="rounded-md bg-dark p-4 font-mono text-sm leading-relaxed break-words whitespace-pre-wrap text-foam dark:border dark:border-line">{children}</pre>;
+const Bullets = ({ items }: { items: string[] }) => <ul className="grid list-disc gap-2 pl-5 marker:text-accent">{items.map((item) => <li key={item}>{item}</li>)}</ul>;
+const Code = ({ children }: { children: string }) => <pre className="rounded-2xl border border-line bg-raised p-4 font-mono text-sm leading-relaxed break-words whitespace-pre-wrap">{children}</pre>;
 
 export default function DocsPage() {
   return (
     <>
       <PageTitle title={`How ${SITE.wordmark} works`}>A plain-English guide to credits, rentals, fees, refunds and risks. It describes the planned first version. {VAULT_ADDRESS ? "Only the test Vault is live, on the testnet." : "Nothing here is live yet."}</PageTitle>
-      <div className="grid items-start gap-10 lg:grid-cols-[13rem_1fr]">
+      <div className="grid items-start gap-10 lg:grid-cols-[14rem_1fr]">
         <nav aria-label="On this page" className="panel p-2 lg:sticky lg:top-24">
+          <LogoMark className="mt-2 mb-1 ml-3 size-10" />
           {SECTIONS.map(([id, label]) => (
-            <a key={id} href={`#${id}`} className="flex min-h-11 items-center rounded px-3 font-semibold hover:bg-sunken">{label}</a>
+            <a key={id} href={`#${id}`} className="flex min-h-11 items-center rounded-full px-4 font-medium text-muted transition-colors hover:bg-blush hover:text-blush-ink">{label}</a>
           ))}
         </nav>
         <div className="grid min-w-0 gap-10 lg:max-w-3xl">
@@ -64,7 +66,7 @@ export default function DocsPage() {
             <p>There are five credits, one for each type of GPU. Each has its own separate reserve of USDG, a digital dollar. On the test network, a test version with no value is used.</p>
             <Facts rows={CREDIT_SYMBOLS.map((symbol) => [symbol, `${CREDITS[symbol].gpu} with ${CREDITS[symbol].memory} of memory. ${CREDITS[symbol].goodFor}.`] as const)} />
             <p>A credit&apos;s backing is its USDG reserve divided by the credits in supply. If a reserve holds 2,000 USDG and there are 1,000 credits, each credit is backed by 2 USDG.</p>
-            <p className="border-l-4 border-coral pl-4 text-xl font-bold">Backing does not follow GPU rental prices. The amount of GPU time a credit buys does.</p>
+            <p className="rounded-2xl bg-blush p-5 text-xl leading-snug font-bold tracking-tight">Backing does not follow GPU rental prices. The amount of GPU time a credit buys does.</p>
             <p>If a credit is backed by 2 USDG and a GPU costs 4 USDG an hour, one credit buys 30 minutes. If the price drops to 2 USDG, the same credit buys an hour.</p>
           </Section>
 

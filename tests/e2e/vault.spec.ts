@@ -82,15 +82,15 @@ test("a connected wallet claims, buys, sells and shows up on the scoreboard", as
   await expect(page.getByText("Enter a smaller amount.")).toBeVisible();
   await page.getByLabel("Test USDG to spend").fill("0.000001");
   await expect(page.getByText("Amount too small after the fee.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Buy SURGE" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Mint SURGE Credits" })).toBeDisabled();
   await page.getByLabel("Test USDG to spend").fill("100");
   await page.evaluate(() => Object.assign((window as unknown as { testWallet: object }).testWallet, { decline: true }));
-  await page.getByRole("button", { name: "Buy SURGE" }).click();
+  await page.getByRole("button", { name: "Mint SURGE Credits" }).click();
   await expect(page.getByText("You declined the request in your wallet")).toBeVisible();
   await page.evaluate(() => Object.assign((window as unknown as { testWallet: object }).testWallet, { decline: false }));
 
   const before = await wallet(page);
-  await page.getByRole("button", { name: "Buy SURGE" }).click();
+  await page.getByRole("button", { name: "Mint SURGE Credits" }).click();
   await expect(page.getByText("Bought. The network confirmed your trade.")).toBeVisible();
   expect((await wallet(page)) - before).toBe(2);
   await expect(page.getByText("You have 900 tUSDG")).toBeVisible();
@@ -98,7 +98,7 @@ test("a connected wallet claims, buys, sells and shows up on the scoreboard", as
 
   await page.locator("label", { hasText: "Sell" }).click();
   await page.getByRole("button", { name: "Max" }).click();
-  await page.getByRole("button", { name: "Sell SURGE" }).click();
+  await page.getByRole("button", { name: "Redeem SURGE Credits" }).click();
   await expect(page.getByText("Sold. The network confirmed your trade.")).toBeVisible();
   await expect(page.getByText("You have 0 SURGE")).toBeVisible();
 

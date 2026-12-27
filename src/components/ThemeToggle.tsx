@@ -24,7 +24,7 @@ export function ThemeToggle() {
     window.dispatchEvent(new Event(EVENT));
   };
   return (
-    <button type="button" onClick={toggle} aria-label={dark ? "Switch to light mode" : "Switch to dark mode"} className="grid size-11 shrink-0 place-items-center rounded-md text-foam hover:bg-dark">
+    <button type="button" onClick={toggle} aria-label={dark ? "Switch to light mode" : "Switch to dark mode"} className="grid size-11 shrink-0 place-items-center rounded-full text-ink hover:bg-sunken">
       <Icon name={dark ? "sun" : "moon"} />
     </button>
   );

@@ -4,13 +4,13 @@ test("buying: quotes before sign-in, then buys at the best route", async ({ page
   await page.goto("/trade");
   await expect(page.getByText("Best route")).toBeVisible();
   await expect(page.getByText("Minimum received")).toBeVisible();
-  await page.getByRole("button", { name: "Sign in to buy" }).click();
+  await page.getByRole("button", { name: /^(Mint|Buy) SURGE Credits$/ }).click();
   await page.getByRole("button", { name: "Use a passkey" }).click();
   await page.getByRole("button", { name: "25%", exact: true }).click();
   await expect(page.getByLabel("USDG to spend")).toHaveValue("625");
   await page.getByRole("button", { name: "50%", exact: true }).click();
   await expect(page.getByLabel("USDG to spend")).toHaveValue("1250");
-  await page.getByRole("button", { name: "Buy SURGE" }).click();
+  await page.getByRole("button", { name: /^(Mint|Buy) SURGE Credits$/ }).click();
   await expect(page.getByText(/^Bought\. You received .* SURGE through/)).toBeVisible();
   await expect(page.getByText("You have 1,250.00 USDG")).toBeVisible();
   await page.goto("/activity");
@@ -24,14 +24,14 @@ test("selling: sells the full balance and shows errors clearly", async ({ page }
   await page.locator("label", { hasText: "EDDY" }).click();
   await page.getByLabel("EDDY to sell").fill("9999");
   await expect(page.getByText("You have 85 EDDY. Enter a smaller amount.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Sell EDDY" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: /^(Redeem|Sell) EDDY Credits$/ })).toBeDisabled();
   await page.getByRole("button", { name: "Max", exact: true }).click();
   await page.getByRole("button", { name: "1%", exact: true }).click();
   await setDemo(page, "Make the next action fail");
-  await page.getByRole("button", { name: "Sell EDDY" }).click();
+  await page.getByRole("button", { name: /^(Redeem|Sell) EDDY Credits$/ }).click();
   await expect(page.getByText("The network did not confirm this in time.")).toBeVisible();
   await expect(page.getByText("You have 85 EDDY")).toBeVisible();
-  await page.getByRole("button", { name: "Sell EDDY" }).click();
+  await page.getByRole("button", { name: /^(Redeem|Sell) EDDY Credits$/ }).click();
   await expect(page.getByText(/^Sold\. You received/)).toBeVisible();
   await expect(page.getByText("You have 0 EDDY")).toBeVisible();
 });
@@ -142,6 +142,37 @@ test("adding liquidity: moves fees and opens a pool", async ({ page }) => {
   await page.goto("/trade");
   await page.locator("label", { hasText: "SWELL" }).click();
   await expect(page.getByText("SWELL has no trading pool yet.")).toHaveCount(0);
+});
+
+test("the trade button names the route it uses, and a credit card chooses the credit", async ({ page }) => {
+  await page.goto("/trade");
+  await page.getByRole("region", { name: "Live GPU credits" }).getByRole("button", { name: /^SWELL/ }).click();
+  await expect(page.locator("label", { hasText: "SWELL" }).getByRole("radio")).toBeChecked();
+  await expect(page.getByRole("button", { name: "Mint SWELL Credits" })).toBeVisible();
+  await expect(page.getByText("0.25% vault fee · Instant settlement")).toBeVisible();
+  for (const side of ["Buy", "Sell"]) {
+    await page.locator("label", { hasText: new RegExp(`^${side}$`) }).click();
+    for (const credit of ["SURGE", "CREST", "EDDY"]) {
+      await page.locator("label", { hasText: credit }).click();
+      await page.getByRole("textbox", { name: side === "Buy" ? "USDG to spend" : `${credit} to sell` }).fill("20");
+      const vault = (await page.getByRole("heading", { name: "Vault", exact: true }).locator("..").textContent())!.includes("Best route");
+      const verb = side === "Buy" ? (vault ? "Mint" : "Buy") : vault ? "Redeem" : "Sell";
+      await expect(page.getByRole("button", { name: `${verb} ${credit} Credits` })).toBeVisible();
+      await expect(page.getByText(vault ? "0.25% vault fee ·" : "0.05% pool fee ·")).toBeVisible();
+    }
+  }
+});
+
+test("the home page leads to renting and trading, and names each credit's real GPU", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Rent GPUs with dollar-backed credits.");
+  for (const [text, path] of [["SURGE · H100", "SURGE"], ["CREST · H200", "CREST"], ["SWELL · B200", "SWELL"], ["EDDY · A100", "EDDY"], ["DRIFT · L40S", "DRIFT"]] as const)
+    await expect(page.getByRole("list", { name: "Compute credits" }).getByRole("link", { name: text })).toHaveAttribute("href", `/trade?credit=${path}`);
+  await page.getByRole("link", { name: "Trade Credits" }).click();
+  await expect(page).toHaveURL(/\/trade$/);
+  await page.goto("/");
+  await page.getByRole("link", { name: "Launch a GPU" }).click();
+  await expect(page).toHaveURL(/\/gpu$/);
 });
 
 test("activity filters narrow the list and can be cleared", async ({ page }) => {

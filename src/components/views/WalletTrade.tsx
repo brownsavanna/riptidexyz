@@ -9,6 +9,8 @@ import { useAction, useNow } from "@/lib/store";
 import { robinhoodTestnetChain } from "@/lib/testnet";
 import type { CreditSymbol } from "@/lib/types";
 import { VAULT_ADDRESS, claimTestUsdg, isTooSmallOnChain, minimumOnChain, onChainBacking, quoteOnChain, tradeOnChain } from "@/lib/vault";
+import { TestnetScoreboard } from "../Scoreboard";
+import { TierGrid } from "../TierGrid";
 import { ActionNotice, BusyLabel, Choices, CreditChoices, Notice, PageLoading, PageTitle, Row } from "../ui";
 import { useVault, useWalletAddress } from "../useVault";
 
@@ -90,9 +92,9 @@ export function WalletTrade({ initialCredit }: { initialCredit: CreditSymbol }) 
   return (
     <>
       {title}
-      <div className="grid items-start gap-6 lg:grid-cols-[1fr_20rem]">
+      <div className="grid items-start gap-8 lg:grid-cols-2">
         <form
-          className="panel grid min-w-0 gap-6 p-4 sm:p-6"
+          className="panel-lift grid min-w-0 gap-6 p-4 sm:p-7"
           onSubmit={(event) => {
             event.preventDefault();
             submit();
@@ -111,23 +113,38 @@ export function WalletTrade({ initialCredit }: { initialCredit: CreditSymbol }) 
             </div>
             <p id="amount-problem" className="mt-2 font-medium text-bad empty:hidden">{problem}</p>
           </div>
+          <div className="flex min-h-16 flex-wrap items-center justify-between gap-x-4 rounded-2xl border border-line bg-raised px-4 py-2">
+            <span className="text-muted">You receive about</span>
+            <span className="min-w-0 text-2xl font-bold break-all">{quote ? credits(toNumber(quote.out)) : "0"} {outUnit}</span>
+          </div>
           <Choices legend="Slippage limit" options={SLIPPAGE} value={slippage} onChange={(value) => change(() => setSlippage(value))} className="grid grid-cols-3 gap-2" />
           {quote && minimum !== null && (
             <dl className="border-t border-line pt-3">
               <Row label="Vault fee (0.25%)">{credits(toNumber(quote.fee))} tUSDG</Row>
-              <Row label="You receive about">{credits(toNumber(quote.out))} {outUnit}</Row>
               <Row label="Minimum received" strong>{credits(toNumber(minimum))} {outUnit}</Row>
             </dl>
           )}
-          <button type="submit" className="btn btn-primary w-full text-lg" disabled={busy || !minimum}>
-            <BusyLabel busy={busy && !claiming} working={step}>{side === "buy" ? "Buy" : "Sell"} {credit}</BusyLabel>
+          <p className="text-center text-sm text-muted">0.25% vault fee · Settles when the network confirms it</p>
+          <button type="submit" className="btn btn-primary min-h-13 w-full text-lg" disabled={busy || !minimum}>
+            <BusyLabel busy={busy && !claiming} working={step}>{side === "buy" ? "Mint" : "Redeem"} {credit} Credits</BusyLabel>
           </button>
           <ActionNotice status={status} />
           {receipt && <a href={`${explorer}/tx/${receipt}`} target="_blank" rel="noreferrer" className="btn btn-quiet w-full">See it on the testnet explorer</a>}
           {side === "buy" && <p className="text-sm text-muted">Your wallet may ask twice: first to allow this exact amount of test USDG, then to make the trade.</p>}
         </form>
 
-        <aside className="grid gap-4">
+        <aside className="grid min-w-0 gap-8">
+          <TierGrid
+            title="Live GPU credits"
+            tag={<span className="pill">Testnet</span>}
+            selected={credit}
+            onSelect={(value) => change(() => (setCredit(value), setText("")))}
+            facts={(symbol) => [
+              ["Backing", usd(onChainBacking(data.credits[symbol]), 4)],
+              ["You have", credits(toNumber(data.credits[symbol].balance))],
+            ]}
+          />
+          <TestnetScoreboard strip />
           <section className="panel p-5">
             <h2 className="text-xl font-bold">Your wallet</h2>
             <dl className="mt-3 divide-y divide-line">

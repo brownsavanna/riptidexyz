@@ -47,7 +47,7 @@ export function DeployView() {
       <PageTitle title="Deploy the Vault">
         Puts the test Vault, test USDG and five credits on {robinhoodTestnetChain.name} (chain ID {chainId}). Your wallet asks you to approve one transaction, paid with test ETH.
       </PageTitle>
-      <div className="panel grid max-w-2xl gap-4 p-4 sm:p-6">
+      <div className="panel-lift grid max-w-2xl gap-4 p-4 sm:p-7">
         {account ? (
           <>
             <p className="break-all">Connected: <code className="font-mono text-sm">{account}</code></p>
@@ -62,7 +62,7 @@ export function DeployView() {
         {address && (
           <div className="grid gap-2">
             <p className="font-semibold">Vault address</p>
-            <code data-testid="vault-address" className="rounded-md bg-sunken p-3 font-mono text-sm break-all">{address}</code>
+            <code data-testid="vault-address" className="rounded-2xl bg-sunken p-3 font-mono text-sm break-all">{address}</code>
             <p className="text-muted">On Vercel, add it as NEXT_PUBLIC_VAULT_ADDRESS, then redeploy. The address is public and safe to share.</p>
           </div>
         )}

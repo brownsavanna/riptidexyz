@@ -114,3 +114,27 @@ test("refuses a wallet that stays on another network", async ({ page, isMobile }
   await expect(page.getByText("Your wallet did not switch to Robinhood Chain Testnet.")).toBeVisible();
   expect(await savedLabel(page)).toBeNull();
 });
+
+test.describe("on a phone without a wallet in the browser", () => {
+  test.use({ userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1" });
+
+  test("offers to open the same page in a wallet app, or copy its link", async ({ page, isMobile }) => {
+    await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", { value: { writeText: async (text: string) => void Object.assign(window, { copied: text }) } }));
+    await page.goto("/trade");
+    const host = new URL(page.url()).host;
+    await openWallets(page, isMobile);
+    await expect(page.getByRole("link", { name: "Open in MetaMask" })).toHaveAttribute("href", `https://link.metamask.io/dapp/${host}/trade`);
+    await page.getByRole("button", { name: "Copy link for another wallet" }).click();
+    await expect(page.getByRole("button", { name: "Link copied" })).toBeVisible();
+    expect(await page.evaluate(() => (window as unknown as { copied: string }).copied)).toBe(`https://${host}/trade`);
+  });
+
+  test("connects as usual inside a wallet app's own browser", async ({ page, isMobile }) => {
+    await installWallet(page);
+    await page.goto("/trade");
+    await openWallets(page, isMobile);
+    await expect(page.getByRole("link", { name: "Open in MetaMask" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Test Wallet" }).click();
+    await expect.poll(() => savedLabel(page)).toBe("0x1111…1111");
+  });
+});

@@ -78,8 +78,8 @@ export function PriceChart({ prices, label }: { prices: number[]; label: string 
         <text x={PLOT.left} y={HEIGHT - 6} className="fill-muted text-[14px]">30 days ago</text>
         <text x={width - PLOT.right} y={HEIGHT - 6} textAnchor="end" className="fill-muted text-[14px]">Today</text>
         {active !== null && <line x1={x(active)} x2={x(active)} y1={PLOT.top} y2={PLOT.top + plotHeight} className="stroke-control" />}
-        <path d={line} fill="none" className="stroke-chart" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
-        <circle cx={x(shown)} cy={y(shownPrice)} r="6" className="fill-chart stroke-surface" strokeWidth="2" />
+        <path d={line} fill="none" className="stroke-accent" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+        <circle cx={x(shown)} cy={y(shownPrice)} r="6" className="fill-accent stroke-surface" strokeWidth="2" />
       </svg>
       <details className="mt-3">
         <summary className="flex min-h-11 cursor-pointer items-center font-semibold">See the prices as a list</summary>

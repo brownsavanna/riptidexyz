@@ -6,11 +6,18 @@ test("dark mode is remembered on every page", async ({ page }) => {
   for (const path of PAGES) {
     await page.goto(path);
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-    await expect(page.locator("body")).toHaveCSS("background-color", "rgb(3, 42, 49)");
+    await expect(page.locator("body")).toHaveCSS("background-color", "rgb(20, 11, 16)");
   }
   await page.getByRole("button", { name: "Switch to light mode" }).click();
   await page.reload();
-  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(233, 245, 241)");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+});
+
+test("light mode is the default, even on a computer set to dark", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(255, 255, 255)");
 });
 
 for (const signedIn of [false, true]) {

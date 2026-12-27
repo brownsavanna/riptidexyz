@@ -10,18 +10,19 @@ import { useVault } from "./useVault";
 
 type Tile = readonly [label: string, value: string, note: string];
 
-function Board({ title, tag, tiles }: { title: string; tag: ReactNode; tiles: readonly Tile[] }) {
+/** `strip` shows only the first four totals, for the Trade page. */
+function Board({ title, tag, tiles, strip }: { title: string; tag: ReactNode; tiles: readonly Tile[]; strip?: boolean }) {
   return (
-    <section aria-label={title} className="panel mb-6 p-4 sm:p-6">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-2xl font-bold">{title}</h2>
+    <section aria-label={title} className={strip ? "" : "mb-8"}>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 className={`${strip ? "text-xl" : "text-2xl"} font-bold`}>{title}</h2>
         {tag}
       </div>
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-5 lg:grid-cols-3">
-        {tiles.map(([label, value, note]) => (
-          <div key={label} className="min-w-0">
+      <dl className={`grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line ${strip ? "" : "lg:grid-cols-3"}`}>
+        {(strip ? tiles.slice(0, 4) : tiles).map(([label, value, note]) => (
+          <div key={label} className={`min-w-0 bg-surface p-4 last:odd:col-span-2 ${strip ? "" : "sm:p-5"}`}>
             <dt className="text-sm text-muted">{label}</dt>
-            <dd className="mt-0.5 text-2xl font-extrabold break-words">{value}</dd>
+            <dd className={`mt-0.5 font-bold break-words ${strip ? "text-xl" : "text-2xl"}`}>{value}</dd>
             <dd className="text-sm text-muted">{note}</dd>
           </div>
         ))}
@@ -31,7 +32,7 @@ function Board({ title, tag, tiles }: { title: string; tag: ReactNode; tiles: re
 }
 
 /** Uses the running totals, because the list on this page only keeps the most recent entries. */
-export function SampleScoreboard({ state }: { state: AppState }) {
+export function SampleScoreboard({ state, strip }: { state: AppState; strip?: boolean }) {
   const tile = (label: string, type: ActivityType, note: string): Tile => {
     const { count, usdg: sum } = state.totals[type];
     return [label, String(count), `${usdg(sum)} ${note}`];
@@ -39,6 +40,7 @@ export function SampleScoreboard({ state }: { state: AppState }) {
   const waiting = CREDIT_SYMBOLS.reduce((sum, symbol) => sum + state.vaults[symbol].feesAccrued, 0);
   return (
     <Board
+      strip={strip}
       title="Live scoreboard"
       tag={<SampleTag />}
       tiles={[
@@ -54,17 +56,18 @@ export function SampleScoreboard({ state }: { state: AppState }) {
 }
 
 /** All-time totals counted by the Vault itself. Shown only when a Vault is deployed. */
-export function TestnetScoreboard() {
+export function TestnetScoreboard({ strip }: { strip?: boolean }) {
   const { data, failed } = useVault();
   if (!VAULT_ADDRESS) return null;
   if (!data) {
     if (failed) return <div className="mb-6"><Notice tone="warn">The testnet totals are not available right now. This page keeps trying.</Notice></div>;
-    return <div role="status" className="mb-6 h-44 animate-pulse rounded-lg bg-sunken"><span className="sr-only">Loading testnet totals</span></div>;
+    return <div role="status" className="mb-6 h-44 animate-pulse rounded-2xl bg-sunken"><span className="sr-only">Loading testnet totals</span></div>;
   }
   const sum = (key: keyof ChainCredit) => CREDIT_SYMBOLS.reduce((all, symbol) => all + data.credits[symbol][key], 0n);
   const money = (key: keyof ChainCredit) => usdg(Number(sum(key)) / 1e6).replace("USDG", "tUSDG");
   return (
     <Board
+      strip={strip}
       title="Testnet scoreboard"
       tag={<span className="text-sm font-semibold text-muted">Live from {robinhoodTestnetChain.name}. Test money only.</span>}
       tiles={[
