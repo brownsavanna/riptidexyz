@@ -5,6 +5,7 @@ import { CREDITS } from "@/data/mockData";
 import { credits, timeAgo, usdg } from "@/lib/format";
 import { useAppState, useNow } from "@/lib/store";
 import { ACTIVITY_TYPES, CREDIT_SYMBOLS, type ActivityType, type CreditSymbol } from "@/lib/types";
+import { SampleScoreboard, TestnetScoreboard } from "../Scoreboard";
 import { Choices, EmptyState, PageLoading, PageTitle, SampleTag } from "../ui";
 
 const TYPE_LABELS: Record<ActivityType, string> = { mint: "Mint", redeem: "Redeem", swap: "Swap", rent: "Rent", refund: "Refund", seed: "Seed" };
@@ -26,6 +27,8 @@ export function ActivityView() {
   return (
     <>
       <PageTitle title="Activity">Every trade, rental, refund and pool top-up. New actions you take in this prototype show up here straight away.</PageTitle>
+      <TestnetScoreboard />
+      {state && <SampleScoreboard state={state} />}
       <div className="panel mb-6 grid gap-4 p-4 sm:p-6">
         <Choices legend="Type" options={FILTERS} value={type} onChange={setType} className="grid grid-cols-[repeat(auto-fit,minmax(5.5rem,1fr))] gap-2" />
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3">

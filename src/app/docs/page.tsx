@@ -5,6 +5,7 @@ import { AUTO_REFUND_MS, CREDITS, PLACEHOLDER_CONTRACTS, RESERVATION_FEE_RATE, R
 import { DEPOSIT_RATE, POOL_FEE, VAULT_FEE } from "@/lib/math";
 import { robinhoodTestnetChain } from "@/lib/testnet";
 import { CREDIT_SYMBOLS } from "@/lib/types";
+import { VAULT_ADDRESS } from "@/lib/vault";
 
 export const metadata: Metadata = { title: "Docs" };
 
@@ -146,8 +147,16 @@ export default function DocsPage() {
 
           <Section id="contracts">
             <p>The app is set up only for {robinhoodTestnetChain.name}, chain ID {robinhoodTestnetChain.id}. The planned main network is Robinhood Chain, chain ID 4663. This prototype cannot connect to it.</p>
-            <p className="font-semibold">Nothing has been deployed. Every address below is a placeholder, so never send anything to it.</p>
-            <Facts rows={PLACEHOLDER_CONTRACTS.map(({ name, purpose, address }) => [name, <>{purpose}.<code className="mt-1 block font-mono text-sm break-all">{address}</code><strong className="text-warn">Placeholder, not deployed</strong></>] as const)} />
+            {VAULT_ADDRESS ? (
+              <>
+                <p>The test Vault is live on the testnet. It creates its own test USDG and the five credits, has no owner, and has not been audited. Test USDG is free, has no value and is not the real USDG.</p>
+                <p><a className="inline-flex min-h-11 items-center font-mono text-sm break-all underline" href={`${robinhoodTestnetChain.blockExplorers.default.url}/address/${VAULT_ADDRESS}`} target="_blank" rel="noreferrer">{VAULT_ADDRESS}</a></p>
+                <p className="font-semibold">The addresses below are placeholders, so never send anything to them.</p>
+              </>
+            ) : (
+              <p className="font-semibold">Nothing has been deployed. Every address below is a placeholder, so never send anything to it.</p>
+            )}
+            <Facts rows={PLACEHOLDER_CONTRACTS.filter(({ name }) => !VAULT_ADDRESS || (name !== "Test USDG" && name !== "Credit Vault")).map(({ name, purpose, address }) => [name, <>{purpose}.<code className="mt-1 block font-mono text-sm break-all">{address}</code><strong className="text-warn">Placeholder, not deployed</strong></>] as const)} />
           </Section>
 
           <Section id="api">

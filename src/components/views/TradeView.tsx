@@ -8,8 +8,10 @@ import { credits, parseAmount, percent, usd, usdg } from "@/lib/format";
 import { backing, gpuMinutesPerCredit, roundDown } from "@/lib/math";
 import { perform, useAction, useAppState } from "@/lib/store";
 import type { CreditSymbol } from "@/lib/types";
+import { VAULT_ADDRESS } from "@/lib/vault";
 import { useAuth } from "../auth";
 import { ActionNotice, BusyLabel, Choices, CreditChoices, Notice, PageLoading, PageTitle, Row, SampleTag } from "../ui";
+import { WalletTrade } from "./WalletTrade";
 
 const SIDES = [
   { value: "buy", label: "Buy" },
@@ -36,7 +38,13 @@ function RouteQuote({ name, best, fee, out, children }: { name: string; best: bo
   );
 }
 
-export function TradeView({ initialCredit }: { initialCredit: CreditSymbol }) {
+/** A connected wallet trades on the testnet once a Vault is deployed. Everyone else trades sample balances. */
+export function TradeView(props: { initialCredit: CreditSymbol }) {
+  const { session } = useAuth();
+  return session?.method === "wallet" && VAULT_ADDRESS ? <WalletTrade {...props} /> : <SampleTrade {...props} />;
+}
+
+function SampleTrade({ initialCredit }: { initialCredit: CreditSymbol }) {
   const state = useAppState();
   const { session, openSignIn } = useAuth();
   const { status, busy, run, clear } = useAction();
@@ -151,6 +159,7 @@ export function TradeView({ initialCredit }: { initialCredit: CreditSymbol }) {
             <BusyLabel busy={busy} working={side === "buy" ? "Buying" : "Selling"}>{!session ? `Sign in to ${side}` : `${side === "buy" ? "Buy" : "Sell"} ${credit}`}</BusyLabel>
           </button>
           <ActionNotice status={status} />
+          {session?.method === "wallet" && <p className="text-sm text-muted">Trading from your own wallet is not switched on yet. This uses sample balances, and nothing in your wallet moves.</p>}
         </form>
 
         <aside className="grid gap-4">

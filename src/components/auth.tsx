@@ -8,6 +8,7 @@ import { wagmiConfig } from "@/lib/chain";
 import { FlowError } from "@/lib/engine";
 import { getSession, setSession, useAction, useSession, wait, type SignInMethod } from "@/lib/store";
 import { robinhoodTestnetChain } from "@/lib/testnet";
+import { VAULT_ADDRESS, wasDeclined } from "@/lib/vault";
 import { ActionNotice, BusyLabel, Modal } from "./ui";
 
 const AuthContext = createContext<{ openSignIn: () => void; openWallet: () => void; signOut: () => Promise<void> } | null>(null);
@@ -23,11 +24,6 @@ async function disconnectWallets() {
 }
 
 const shortAddress = (address: string) => `${address.slice(0, 6)}…${address.slice(-4)}`;
-
-function wasDeclined(error: unknown): boolean {
-  const { code, name, cause } = (error ?? {}) as { code?: unknown; name?: unknown; cause?: unknown };
-  return code === 4001 || name === "UserRejectedRequestError" || (cause !== undefined && cause !== error && wasDeclined(cause));
-}
 
 async function connectWallet(connector: Connector): Promise<string> {
   try {
@@ -120,7 +116,9 @@ function WalletForm({ onDone, onOtherWays }: { onDone: () => void; onOtherWays: 
         </div>
       )}
       <ActionNotice status={status} />
-      <p className="text-sm text-muted">This prototype never asks your wallet to send or approve anything. You will see sample balances, not your own.</p>
+      <p className="text-sm text-muted">{VAULT_ADDRESS
+          ? "Your wallet is only asked to approve what you start on the Trade page. It uses test money with no value."
+          : "This prototype never asks your wallet to send or approve anything. You will see sample balances, not your own."}</p>
       <button type="button" className="btn btn-quiet w-full" disabled={busy} onClick={onOtherWays}>Sign in another way</button>
     </div>
   );

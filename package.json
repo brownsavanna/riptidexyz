@@ -11,7 +11,9 @@
     "start:api": "node dist-api/index.js",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "contracts:export": "node scripts/export-vault.mjs",
+    "deploy:page": "node scripts/deploy-page.mjs"
   },
   "engines": {
     "node": ">=20.9"

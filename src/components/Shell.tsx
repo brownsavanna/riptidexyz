@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { EXPIRY_ALERT_MINUTES } from "@/data/mockData";
 import { resetSampleData, setFailNextAction, setFailNextHealthCheck, useAppState, useFailNextAction, useFailNextHealthCheck, useNow } from "@/lib/store";
+import { VAULT_ADDRESS } from "@/lib/vault";
 import { AuthProvider, useAuth } from "./auth";
 import { Logo } from "./Logo";
 import { ThemeToggle } from "./ThemeToggle";
@@ -131,7 +132,7 @@ function Footer() {
         <div>
           <p className="text-lg font-bold">This is a prototype. No real money is involved.</p>
           <p className="mt-2 max-w-md text-foam/85">
-            Every price, operator and balance is sample data. RIPTIDExyz is planned for Robinhood Chain and is being built on its testnet. It is an independent project and is not
+            {VAULT_ADDRESS ? "Wallet trades use test money on the testnet. Everything else is sample data." : "Every price, operator and balance is sample data."} RIPTIDExyz is planned for Robinhood Chain and is being built on its testnet. It is an independent project and is not
             affiliated with Robinhood.
           </p>
         </div>
