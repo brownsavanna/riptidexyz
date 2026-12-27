@@ -17,3 +17,12 @@ id_ed25519*
 
 # Dependencies
 node_modules/
+
+# Build and test output
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+test-results/
+playwright-report/
+dist-api/

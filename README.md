@@ -1,0 +1,77 @@
+# RIPTIDExyz
+
+RIPTIDExyz lets humans and AI agents rent GPUs in one click using dollar-backed compute credits, with escrow deposits that automatically refund you if a GPU fails.
+
+This is a clickable prototype. It is planned for Robinhood Chain (chain ID 4663) and set up only for **Robinhood Chain Testnet (chain ID 46630)**.
+
+Everything in it is **sample data**. No contracts are deployed, no real money is involved, and it cannot connect to mainnet.
+
+## Run it on Windows
+
+You need [Node.js](https://nodejs.org) 20.9 or newer. In PowerShell, from this folder:
+
+```powershell
+npm install
+```
+
+```powershell
+npm run dev
+```
+
+Then open http://localhost:3000. If PowerShell blocks `npm`, use `npm.cmd` instead.
+
+## Check it
+
+| Command | What it does |
+|---|---|
+| `npm test` | Tests the pricing, escrow and refund rules |
+| `npm run typecheck` | Checks the types |
+| `npm run build` | Makes a production build |
+| `npm run build:api` | Builds the standalone backend into `dist-api/` |
+| `npm run test:e2e` | Clicks through every flow in Microsoft Edge, at desktop and phone sizes. Run the build first. |
+
+## Where things are
+
+| Path | Contents |
+|---|---|
+| `src/data/mockData.ts` | All sample data, and every placeholder contract address |
+| `src/lib/math.ts` | Backing, Vault and Uniswap v3 pricing |
+| `src/lib/engine.ts` | Trading, renting, escrow, refunds and pool rules |
+| `src/lib/store.ts` | Saves state in the browser, and stands in for a backend |
+| `src/lib/agentApi.ts`, `src/app/api` | The sample agent API, described on the Docs page |
+| `src/server` | The same agent API as a standalone backend for Railway |
+| `src/lib/testnet.ts` | The testnet settings, the only network defined |
+| `src/components/views` | The page screens |
+| `public/logo.svg`, `public/logo-icon.svg` | The full logo and the icon |
+
+## Put it online
+
+The backend goes on Railway and the website on Vercel. Both deploy from this repository.
+
+| | Railway (backend) | Vercel (website) |
+|---|---|---|
+| Build command | `npm run build:api` | Default (`next build`) |
+| Start command | `npm run start:api` | None |
+| Health check path | `/health` | None |
+| Variables | None. Railway sets `PORT`. | `BACKEND_URL` = the Railway address, starting with `https://` |
+
+Deploy the backend first, because the website needs its address. Redeploy the website after changing `BACKEND_URL`. The website sends `/api/v1` requests to the backend. Without `BACKEND_URL`, the website answers them itself.
+
+The backend keeps sample rentals in memory, so they clear when it restarts. Run one copy of it only. The pages keep their own sample data in each visitor's browser.
+
+## Connecting real services later
+
+1. Replace the exports in `src/data/mockData.ts` with contract reads and API responses.
+2. Replace `perform` in `src/lib/store.ts` with real transactions and requests.
+3. Replace the simulated sign-in in `src/components/auth.tsx`.
+
+The screens read everything through those files.
+
+## Values that are not final
+
+These are samples: the 2% reservation fee, the 30-minute hold, the 250 USDG pool threshold, and every price, operator and balance.
+
+## Safety
+
+- Never put a private key in this project. It does not need one.
+- `.env` files are ignored by Git. `.env.example` lists the optional settings.
