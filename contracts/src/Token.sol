@@ -75,7 +75,7 @@ contract TestUSDG is Token {
 
     error ClaimTooSoon();
 
-    constructor() Token("RIPTIDExyz Test USDG", "tUSDG") {}
+    constructor() Token("Riptyde Test USDG", "tUSDG") {}
 
     function claim() external {
         if (block.timestamp < nextClaimAt[msg.sender]) revert ClaimTooSoon();

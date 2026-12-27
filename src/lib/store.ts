@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useRef, useState, useSyncExternalStore } from "react";
+import { SITE } from "@/config/site";
 import { CREDITS, DEMO_TIMING, OPERATORS, STATE_VERSION, createSampleState } from "@/data/mockData";
 import { FlowError, tick } from "./engine";
 import { CREDIT_SYMBOLS, type AppState } from "./types";
@@ -15,8 +16,8 @@ export interface Session {
   label: string;
 }
 
-const APP_KEY = "riptidexyz:state";
-const SESSION_KEY = "riptidexyz:session";
+const APP_KEY = `${SITE.slug}:state`;
+const SESSION_KEY = `${SITE.slug}:session`;
 
 let app: AppState | null = null;
 let session: Session | null = null;

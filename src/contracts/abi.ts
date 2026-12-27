@@ -161,7 +161,7 @@ export const vaultAbi = [
       {
         "name": "list",
         "type": "tuple[5]",
-        "internalType": "struct RiptideVault.CreditView[5]",
+        "internalType": "struct RiptydeVault.CreditView[5]",
         "components": [
           {
             "name": "token",
@@ -218,7 +218,7 @@ export const vaultAbi = [
       {
         "name": "account",
         "type": "tuple",
-        "internalType": "struct RiptideVault.Account",
+        "internalType": "struct RiptydeVault.Account",
         "components": [
           {
             "name": "usdg",

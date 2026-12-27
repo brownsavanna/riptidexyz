@@ -65,7 +65,7 @@ async function openWallets(page: Page, isMobile: boolean) {
 }
 
 type TestWindow = Window & { testWallet: { calls: string[]; chain: () => string; change: (accounts: string[]) => void } };
-const savedLabel = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("riptidexyz:session") ?? "null")?.label ?? null);
+const savedLabel = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("riptyde:session") ?? "null")?.label ?? null);
 
 test("connects on the testnet, survives a refresh, follows the account and signs out", async ({ page, isMobile }) => {
   await installWallet(page);

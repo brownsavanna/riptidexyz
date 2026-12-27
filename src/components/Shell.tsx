@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
+import { SITE } from "@/config/site";
 import { EXPIRY_ALERT_MINUTES } from "@/data/mockData";
 import { resetSampleData, setFailNextAction, setFailNextHealthCheck, useAppState, useFailNextAction, useFailNextHealthCheck, useNow } from "@/lib/store";
 import { VAULT_ADDRESS } from "@/lib/vault";
@@ -80,7 +81,7 @@ function Header() {
   return (
     <header className="sticky top-0 z-20 bg-deep text-foam dark:border-b dark:border-line">
       <div className="mx-auto flex min-h-16 max-w-6xl items-center gap-1 px-4 sm:gap-2 sm:px-6">
-        <Link href="/" className="mr-auto flex min-h-11 min-w-0 flex-[0_1_9.5rem] items-center sm:flex-[0_0_11rem] lg:mr-4" aria-label="RIPTIDExyz home">
+        <Link href="/" className="mr-auto flex min-h-11 min-w-0 flex-[0_1_9.25rem] items-center sm:flex-[0_0_9.25rem] lg:mr-4" aria-label={`${SITE.wordmark} home`}>
           <Logo className="h-auto w-full" />
         </Link>
         <nav className="mr-auto hidden items-center lg:flex" aria-label="Main">
@@ -132,7 +133,7 @@ function Footer() {
         <div>
           <p className="text-lg font-bold">This is a prototype. No real money is involved.</p>
           <p className="mt-2 max-w-md text-foam/85">
-            {VAULT_ADDRESS ? "Wallet trades use test money on the testnet. Everything else is sample data." : "Every price, operator and balance is sample data."} RIPTIDExyz is planned for Robinhood Chain and is being built on its testnet. It is an independent project and is not
+            {VAULT_ADDRESS ? "Wallet trades use test money on the testnet. Everything else is sample data." : "Every price, operator and balance is sample data."} {SITE.name} is planned for Robinhood Chain and is being built on its testnet. It is an independent project and is not
             affiliated with Robinhood.
           </p>
         </div>

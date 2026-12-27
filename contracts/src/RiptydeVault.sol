@@ -3,10 +3,10 @@ pragma solidity 0.8.28;
 
 import {CreditToken, TestUSDG} from "./Token.sol";
 
-/// @title RIPTIDExyz testnet Vault
+/// @title Riptyde testnet Vault
 /// @notice Creates and buys back five GPU credits at their USDG backing. For Robinhood Chain Testnet only. Not audited.
 /// There is no owner: nobody can change prices, pause trading or withdraw reserves.
-contract RiptideVault {
+contract RiptydeVault {
     uint256 public constant CREDIT_COUNT = 5;
     uint256 public constant FEE_BPS = 25;
     uint256 private constant BPS = 10_000;
@@ -59,11 +59,11 @@ contract RiptideVault {
     constructor() {
         if (block.chainid != 46_630) revert WrongChain();
         usdg = new TestUSDG();
-        _add(0, "RIPTIDExyz H100 Credit", "SURGE", 2_460_000);
-        _add(1, "RIPTIDExyz H200 Credit", "CREST", 3_360_000);
-        _add(2, "RIPTIDExyz B200 Credit", "SWELL", 5_094_700);
-        _add(3, "RIPTIDExyz A100 Credit", "EDDY", 1_320_000);
-        _add(4, "RIPTIDExyz L40S Credit", "DRIFT", 850_100);
+        _add(0, "Riptyde H100 Credit", "SURGE", 2_460_000);
+        _add(1, "Riptyde H200 Credit", "CREST", 3_360_000);
+        _add(2, "Riptyde B200 Credit", "SWELL", 5_094_700);
+        _add(3, "Riptyde A100 Credit", "EDDY", 1_320_000);
+        _add(4, "Riptyde L40S Credit", "DRIFT", 850_100);
     }
 
     function _add(uint256 id, string memory name, string memory symbol, uint256 startPrice) private {

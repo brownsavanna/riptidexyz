@@ -2,7 +2,7 @@
 pragma solidity 0.8.28;
 
 import {CreditToken, TestUSDG, Token} from "../src/Token.sol";
-import {RiptideVault} from "../src/RiptideVault.sol";
+import {RiptydeVault} from "../src/RiptydeVault.sol";
 
 interface Vm {
     function chainId(uint256) external;
@@ -21,19 +21,19 @@ abstract contract Base {
         require(ok, message);
     }
 
-    function deploy() internal returns (RiptideVault vault) {
+    function deploy() internal returns (RiptydeVault vault) {
         vm.chainId(46_630);
-        vault = new RiptideVault();
+        vault = new RiptydeVault();
     }
 
-    function creditToken(RiptideVault vault, uint256 id) internal view returns (CreditToken) {
-        (RiptideVault.CreditView[5] memory list,) = vault.snapshot(address(0));
+    function creditToken(RiptydeVault vault, uint256 id) internal view returns (CreditToken) {
+        (RiptydeVault.CreditView[5] memory list,) = vault.snapshot(address(0));
         return CreditToken(list[id].token);
     }
 }
 
-contract RiptideVaultTest is Base {
-    RiptideVault vault;
+contract RiptydeVaultTest is Base {
+    RiptydeVault vault;
     TestUSDG usdg;
     address constant ANA = address(0xA11A);
     address constant BEN = address(0xBE17);
@@ -54,15 +54,15 @@ contract RiptideVaultTest is Base {
 
     function testRefusesEveryOtherChain() public {
         vm.chainId(4663);
-        vm.expectRevert(RiptideVault.WrongChain.selector);
-        new RiptideVault();
+        vm.expectRevert(RiptydeVault.WrongChain.selector);
+        new RiptydeVault();
     }
 
     function testBuyMatchesTheFormula() public {
         vm.prank(ANA);
         uint256 out = vault.buy(0, 100e6, 0);
         check(out == uint256(99_750_000) * 1e6 / 2_460_000, "out");
-        (RiptideVault.CreditView[5] memory list, RiptideVault.Account memory account) = vault.snapshot(ANA);
+        (RiptydeVault.CreditView[5] memory list, RiptydeVault.Account memory account) = vault.snapshot(ANA);
         check(list[0].reserve == 99_750_000 && list[0].fees == 250_000, "reserve and fee");
         check(list[0].balance == out && list[0].supply == out && list[0].buys == 1, "credits");
         check(account.usdg == 900e6, "usdg");
@@ -90,11 +90,11 @@ contract RiptideVaultTest is Base {
 
     function testRejectsBadOrders() public {
         vm.startPrank(ANA);
-        vm.expectRevert(RiptideVault.UnknownCredit.selector);
+        vm.expectRevert(RiptydeVault.UnknownCredit.selector);
         vault.buy(5, 1e6, 0);
-        vm.expectRevert(RiptideVault.AmountTooSmall.selector);
+        vm.expectRevert(RiptydeVault.AmountTooSmall.selector);
         vault.buy(0, 0, 0);
-        vm.expectRevert(RiptideVault.AmountTooSmall.selector);
+        vm.expectRevert(RiptydeVault.AmountTooSmall.selector);
         vault.sell(0, 0, 0);
         vm.expectRevert(Token.NotEnoughBalance.selector);
         vault.buy(0, 1_001e6, 0);
@@ -159,10 +159,10 @@ contract RiptideVaultTest is Base {
 
 /// @dev Makes random trades for the invariant test.
 contract Trader is Base {
-    RiptideVault public vault;
+    RiptydeVault public vault;
     TestUSDG usdg;
 
-    constructor(RiptideVault vault_) {
+    constructor(RiptydeVault vault_) {
         vault = vault_;
         usdg = vault.usdg();
         usdg.claim();
@@ -182,8 +182,8 @@ contract Trader is Base {
     }
 }
 
-contract RiptideVaultInvariantTest is Base {
-    RiptideVault vault;
+contract RiptydeVaultInvariantTest is Base {
+    RiptydeVault vault;
     Trader trader;
 
     function setUp() public {
@@ -198,7 +198,7 @@ contract RiptideVaultInvariantTest is Base {
 
     /// @dev The Vault always holds its reserves and fees, and every credit can be redeemed at or above its starting price.
     function invariant_everyCreditIsBacked() public view {
-        (RiptideVault.CreditView[5] memory list,) = vault.snapshot(address(0));
+        (RiptydeVault.CreditView[5] memory list,) = vault.snapshot(address(0));
         uint256 owed;
         for (uint256 id = 0; id < 5; ++id) {
             owed += list[id].reserve + list[id].fees;

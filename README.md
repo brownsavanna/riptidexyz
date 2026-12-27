@@ -1,6 +1,6 @@
-# RIPTIDExyz
+# RIPTYDE
 
-RIPTIDExyz lets humans and AI agents rent GPUs in one click using dollar-backed compute credits, with escrow deposits that automatically refund you if a GPU fails.
+Riptyde lets humans and AI agents rent GPUs in one click using dollar-backed compute credits, with escrow deposits that automatically refund you if a GPU fails.
 
 This is a clickable prototype. It is planned for Robinhood Chain (chain ID 4663) and set up only for **Robinhood Chain Testnet (chain ID 46630)**.
 
@@ -39,6 +39,7 @@ Then open http://localhost:3000. If PowerShell blocks `npm`, use `npm.cmd` inste
 | `src/lib/engine.ts` | Trading, renting, escrow, refunds and pool rules |
 | `src/lib/store.ts` | Saves state in the browser, and stands in for a backend |
 | `src/lib/agentApi.ts`, `src/app/api` | The sample agent API, described on the Docs page |
+| `src/config/site.ts` | The product name and domain. The domain is a placeholder until it is confirmed |
 | `contracts` | The testnet Vault, test USDG and credit tokens, with their tests |
 | `src/lib/vault.ts` | Wallet trading on the testnet Vault |
 | `src/server` | The same agent API as a standalone backend for Railway |

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { PageTitle, SampleTag } from "@/components/ui";
+import { SITE } from "@/config/site";
 import { AUTO_REFUND_MS, CREDITS, PLACEHOLDER_CONTRACTS, RESERVATION_FEE_RATE, RESERVATION_MINUTES, SEED_THRESHOLD } from "@/data/mockData";
 import { DEPOSIT_RATE, POOL_FEE, VAULT_FEE } from "@/lib/math";
 import { robinhoodTestnetChain } from "@/lib/testnet";
@@ -51,7 +52,7 @@ const Code = ({ children }: { children: string }) => <pre className="rounded-md 
 export default function DocsPage() {
   return (
     <>
-      <PageTitle title="How RIPTIDExyz works">A plain-English guide to credits, rentals, fees, refunds and risks. It describes the planned first version. Nothing here is live yet.</PageTitle>
+      <PageTitle title={`How ${SITE.wordmark} works`}>A plain-English guide to credits, rentals, fees, refunds and risks. It describes the planned first version. Nothing here is live yet.</PageTitle>
       <div className="grid items-start gap-10 lg:grid-cols-[13rem_1fr]">
         <nav aria-label="On this page" className="panel p-2 lg:sticky lg:top-24">
           {SECTIONS.map(([id, label]) => (
@@ -118,7 +119,7 @@ export default function DocsPage() {
                 "An operator who fails to deliver loses the deposit to the renter.",
               ]}
             />
-            <p>The operators in this prototype are made up. RIPTIDExyz has no operator partners yet.</p>
+            <p>The operators in this prototype are made up. {SITE.name} has no operator partners yet.</p>
           </Section>
 
           <Section id="owner">
@@ -129,7 +130,7 @@ export default function DocsPage() {
                 ["The owner could not", "Take USDG from a reserve, create unbacked credits, stop you redeeming, or take money from escrow."],
               ]}
             />
-            <p>There is no RIPTIDExyz platform token.</p>
+            <p>There is no {SITE.name} platform token.</p>
           </Section>
 
           <Section id="risks">

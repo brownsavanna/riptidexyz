@@ -14,16 +14,16 @@ interface Store {
   orders: Map<string, { body: string; id: string }>;
 }
 
-const shared = globalThis as typeof globalThis & { riptideAgentStore?: Store };
+const shared = globalThis as typeof globalThis & { agentStore?: Store };
 
 function getStore(now: number): Store {
-  shared.riptideAgentStore ??= { state: { ...createSampleState(now), rentals: [] }, orders: new Map() };
-  shared.riptideAgentStore.state = tick(shared.riptideAgentStore.state, now);
-  return shared.riptideAgentStore;
+  shared.agentStore ??= { state: { ...createSampleState(now), rentals: [] }, orders: new Map() };
+  shared.agentStore.state = tick(shared.agentStore.state, now);
+  return shared.agentStore;
 }
 
 export function resetAgentStore() {
-  delete shared.riptideAgentStore;
+  delete shared.agentStore;
 }
 
 const json = (body: object, status = 200) => Response.json({ sampleData: true, ...body }, { status, headers: { "Cache-Control": "no-store" } });
