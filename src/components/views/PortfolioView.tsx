@@ -197,7 +197,7 @@ export function PortfolioView() {
                 <div className="panel">
                   <EmptyState title="No active rentals">
                     <p>When you launch a GPU, its connection details and time left appear here.</p>
-                    <Link href="/gpu" className="btn btn-primary mt-5">Rent a GPU</Link>
+                    <Link href="/gpu" className="btn btn-primary mt-5">Redeem for GPU</Link>
                   </EmptyState>
                 </div>
               )}
@@ -239,7 +239,10 @@ export function PortfolioView() {
               </Row>
             ))}
           </dl>
-          <Link href="/trade" className="btn btn-quiet mt-4 w-full">Trade credits</Link>
+          <div className="mt-4 grid gap-2">
+            <Link href="/gpu" className="btn btn-primary">Redeem for GPU</Link>
+            <Link href="/trade" className="btn btn-quiet">Trade credits</Link>
+          </div>
         </section>
       </div>
     </>

@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useState } from "react";
 import { CREDITS, MAX_RENTAL_HOURS, OPERATORS, RESERVATION_FEE_RATE, RESERVATION_MINUTES, SAMPLE_SSH_KEY } from "@/data/mockData";
-import { launch, priceRental, sshKeyProblem } from "@/lib/engine";
+import { hoursForCredits, launch, priceRental, sshKeyProblem } from "@/lib/engine";
 import { credits, hoursLabel, percent, usd, usdg } from "@/lib/format";
-import { DEPOSIT_RATE } from "@/lib/math";
+import { DEPOSIT_RATE, backing, quoteRedeem } from "@/lib/math";
 import { perform, setFailNextHealthCheck, useAction, useAppState, useFailNextHealthCheck } from "@/lib/store";
 import type { AccessMethod, CreditSymbol, PaymentMethod } from "@/lib/types";
 import { useAuth } from "../auth";
@@ -27,12 +27,17 @@ const START = [
   { value: "later", label: `Hold for ${RESERVATION_MINUTES} min` },
 ] as const;
 
-export function GpuView() {
+const PAYMENTS = [
+  { value: "credits", label: "Redeem credits" },
+  { value: "usdg", label: "Pay with USDG" },
+] as const;
+
+export function GpuView({ initialCredit }: { initialCredit: CreditSymbol }) {
   const state = useAppState();
   const { session, openSignIn } = useAuth();
   const { status, busy, run, clear } = useAction();
   const failHealthCheck = useFailNextHealthCheck();
-  const [credit, setCredit] = useState<CreditSymbol>("SURGE");
+  const [credit, setCredit] = useState<CreditSymbol>(initialCredit);
   const [hoursText, setHoursText] = useState("4");
   const [sort, setSort] = useState<(typeof SORTS)[number]["value"]>("price");
   const [chosenOperator, setChosenOperator] = useState<string | null>(null);
@@ -40,10 +45,10 @@ export function GpuView() {
   const [sshKey, setSshKey] = useState("");
   const [keyTouched, setKeyTouched] = useState(false);
   const [start, setStart] = useState<"now" | "later">("now");
-  const [payWith, setPayWith] = useState<PaymentMethod>("usdg");
+  const [payWith, setPayWith] = useState<PaymentMethod>("credits");
   const [launchedId, setLaunchedId] = useState<string | null>(null);
 
-  const title = <PageTitle title="Rent a GPU">Pick a GPU, compare operators and see the full price before you sign in. Payment and launch happen in one step.</PageTitle>;
+  const title = <PageTitle title="Redeem for GPU">Turn your credits into a running GPU in one step, or pay with USDG instead. You see the full price before you sign in.</PageTitle>;
   if (!state) return <>{title}<PageLoading /></>;
 
   const hours = /^\d{1,3}$/.test(hoursText) ? Number(hoursText) : 0;
@@ -68,6 +73,9 @@ export function GpuView() {
   const price = offer?.price;
   const balance = payWith === "usdg" ? state.balances.usdg : state.balances.credits[credit];
   const payment = price ? (payWith === "usdg" ? price.total : price.creditsNeeded) : 0;
+  const redeeming = payWith === "credits";
+  const redeemed = price && quoteRedeem(state.vaults[credit], price.creditsNeeded);
+  const affordableHours = offer ? hoursForCredits(state.vaults[credit], offer.operator, credit, state.balances.credits[credit]) : 0;
   const tooExpensive = Boolean(session) && payment > balance;
 
   const submit = () => {
@@ -98,7 +106,14 @@ export function GpuView() {
       >
         <div className="panel grid min-w-0 gap-8 p-4 sm:p-6">
           <div>
-            <CreditChoices legend="GPU" value={credit} onChange={(value) => change(() => setCredit(value))} />
+            <Choices legend="How do you want to pay?" options={PAYMENTS} value={payWith} onChange={(value) => change(() => setPayWith(value))} />
+            <p className="mt-2 text-muted">
+              {redeeming ? "Your credits are swapped for USDG at the Vault, and that USDG pays the operator. You press one button." : "USDG from your balance pays the operator. Your credits stay as they are."}
+            </p>
+          </div>
+
+          <div>
+            <CreditChoices legend={redeeming ? "Credit to redeem" : "GPU"} value={credit} onChange={(value) => change(() => setCredit(value))} />
             <p className="mt-2 text-muted">{CREDITS[credit].gpu} with {CREDITS[credit].memory} of memory. {CREDITS[credit].goodFor}.</p>
           </div>
 
@@ -113,6 +128,11 @@ export function GpuView() {
               ))}
             </div>
             <p id="hours-problem" className="mt-2 font-medium text-bad empty:hidden">{hoursValid ? null : `Enter a whole number from 1 to ${MAX_RENTAL_HOURS}.`}</p>
+            {redeeming && (
+              <button type="button" className="btn btn-quiet mt-2 w-full sm:w-auto" disabled={Boolean(session) && affordableHours === 0} onClick={() => (session ? change(() => setHoursText(String(affordableHours))) : openSignIn())}>
+                {session && affordableHours > 0 ? `Use my ${credit}: up to ${hoursLabel(affordableHours)}` : `Use all my ${credit}`}
+              </button>
+            )}
           </div>
 
           <fieldset className="min-w-0">
@@ -163,7 +183,7 @@ export function GpuView() {
         </div>
 
         <aside className="panel grid gap-4 p-4 sm:p-6 lg:sticky lg:top-20">
-          <h2 className="text-2xl font-bold">Your total</h2>
+          <h2 className="text-2xl font-bold">{redeeming ? "Your redemption" : "Your total"}</h2>
           {offer && price && hoursValid ? (
             <>
               <dl className="divide-y divide-line">
@@ -171,19 +191,21 @@ export function GpuView() {
                 <Row label={`Reservation fee (${percent(RESERVATION_FEE_RATE * 100)})`}>{usdg(price.reservationFee)}</Row>
                 <Row label="Total" strong>{usdg(price.total)}</Row>
               </dl>
-              <Choices
-                legend="Pay with"
-                options={[{ value: "usdg", label: "USDG" }, { value: "credits", label: `${credit} credits` }] as const}
-                value={payWith}
-                onChange={(value) => change(() => setPayWith(value))}
-              />
               <div className="rounded-md bg-sunken p-4">
-                <p className="text-sm text-muted">You pay</p>
+                <p className="text-sm text-muted">{redeeming ? "You redeem" : "You pay"}</p>
                 <p className="text-2xl font-extrabold break-words">{payWith === "usdg" ? usdg(payment) : `${credits(payment)} ${credit}`}</p>
-                {payWith === "credits" && <p className="mt-1 text-sm text-muted">Includes the Vault&apos;s 0.25% redeem fee.</p>}
+                {redeeming && redeemed && (
+                  <p className="mt-1 text-sm text-muted">
+                    At {usd(backing(state.vaults[credit]), 4)} backing each, including the Vault&apos;s 0.25% fee of {usdg(redeemed.fee)}.
+                  </p>
+                )}
                 {session && <p className="mt-1 text-sm text-muted">You have {payWith === "usdg" ? usdg(balance) : `${credits(balance)} ${credit}`}.</p>}
               </div>
-              {tooExpensive && <Notice tone="warn">You do not have enough. Choose fewer hours or pay another way.</Notice>}
+              {tooExpensive && (
+                <Notice tone="warn">
+                  You do not have enough {redeeming ? credit : "USDG"}. Choose fewer hours, pay another way{redeeming ? <>, or <Link href={`/trade?credit=${credit}`} className="underline">buy {credit}</Link></> : null}.
+                </Notice>
+              )}
             </>
           ) : (
             <p className="text-muted">Enter the hours you need to see the price.</p>

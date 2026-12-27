@@ -34,7 +34,7 @@ export function DashboardView() {
           </p>
         </div>
         <div className="grid gap-3 sm:flex sm:flex-wrap">
-          <Link href="/gpu" className="btn btn-primary px-6">Rent a GPU</Link>
+          <Link href="/gpu" className="btn btn-primary px-6">Redeem for GPU</Link>
           <Link href="/trade" className="btn btn-quiet px-6">Trade credits</Link>
           <Link href="/docs#api" className="btn btn-quiet px-6">Connect an AI agent</Link>
         </div>

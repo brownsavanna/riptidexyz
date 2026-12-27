@@ -9,7 +9,7 @@ import { CREDIT_SYMBOLS, type AppState } from "./types";
  * The prototype's stand-in for a backend. State lives in this browser only. To connect real services, replace
  * `perform` and the state source; the screens do not need to change.
  */
-export type SignInMethod = "passkey" | "email" | "wallet";
+export type SignInMethod = "passkey" | "email" | "wallet" | "sample";
 export interface Session {
   method: SignInMethod;
   label: string;
@@ -115,6 +115,7 @@ function getApp() {
 /** Null while the page is loading. Screens show a loading state until it is ready. */
 export const useAppState = () => useSyncExternalStore(subscribe, getApp, () => null);
 export const useSession = () => useSyncExternalStore(subscribe, () => (getApp(), session), () => null);
+export const getSession = () => (getApp(), session);
 export const useNow = () => useSyncExternalStore(subscribe, () => (getApp(), now), () => 0);
 export const useFailNextAction = () => useSyncExternalStore(subscribe, () => failNextAction, () => false);
 export const useFailNextHealthCheck = () => useSyncExternalStore(subscribe, () => failNextHealthCheck, () => false);

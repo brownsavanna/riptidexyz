@@ -48,12 +48,17 @@ function NavLinks({ className, onNavigate }: { className: string; onNavigate?: (
 }
 
 function AccountButton() {
-  const { session, openSignIn, signOut } = useAuth();
+  const { session, openSignIn, openWallet, signOut } = useAuth();
   if (!session) {
     return (
-      <button type="button" className="btn btn-primary shrink-0 whitespace-nowrap max-sm:px-3" onClick={openSignIn}>
-        Sign in
-      </button>
+      <>
+        <button type="button" className="btn hidden shrink-0 border border-foam/50 whitespace-nowrap text-foam hover:bg-dark sm:inline-flex" onClick={openWallet}>
+          Connect wallet
+        </button>
+        <button type="button" className="btn btn-primary shrink-0 whitespace-nowrap max-sm:px-3" onClick={openSignIn}>
+          Sign in
+        </button>
+      </>
     );
   }
   return (
@@ -70,6 +75,7 @@ function AccountButton() {
 
 function Header() {
   const [open, setOpen] = useState(false);
+  const { session, openWallet } = useAuth();
   return (
     <header className="sticky top-0 z-20 bg-deep text-foam dark:border-b dark:border-line">
       <div className="mx-auto flex min-h-16 max-w-6xl items-center gap-1 px-4 sm:gap-2 sm:px-6">
@@ -77,7 +83,7 @@ function Header() {
           <Logo className="h-auto w-full" />
         </Link>
         <nav className="mr-auto hidden items-center lg:flex" aria-label="Main">
-          <NavLinks className="flex min-h-16 items-center border-b-4 border-t-4 border-t-transparent px-2.5 text-[15px] font-semibold whitespace-nowrap" />
+          <NavLinks className="flex min-h-16 items-center border-b-4 border-t-4 border-t-transparent px-1.5 text-[15px] xl:px-2.5 font-semibold whitespace-nowrap" />
         </nav>
         <ThemeToggle />
         <AccountButton />
@@ -88,6 +94,18 @@ function Header() {
       {open && (
         <nav id="mobile-menu" className="border-t border-foam/20 px-4 py-2 lg:hidden" aria-label="Main">
           <NavLinks onNavigate={() => setOpen(false)} className="flex min-h-12 items-center border-l-4 pl-3 text-lg font-semibold" />
+          {!session && (
+            <button
+              type="button"
+              className="btn my-2 w-full border border-foam/50 text-foam hover:bg-dark sm:hidden"
+              onClick={() => {
+                setOpen(false);
+                openWallet();
+              }}
+            >
+              Connect wallet
+            </button>
+          )}
         </nav>
       )}
     </header>

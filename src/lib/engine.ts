@@ -161,6 +161,19 @@ export function priceRental(vault: Vault, operator: Operator, credit: CreditSymb
   };
 }
 
+/** The most whole hours a credit balance can pay for with one operator. */
+export function hoursForCredits(vault: Vault, operator: Operator, credit: CreditSymbol, balance: number): number {
+  let affordable = 0;
+  let tooMany = MAX_RENTAL_HOURS + 1;
+  while (tooMany - affordable > 1) {
+    const middle = Math.floor((affordable + tooMany) / 2);
+    const price = priceRental(vault, operator, credit, middle);
+    if (price && price.creditsNeeded <= balance) affordable = middle;
+    else tooMany = middle;
+  }
+  return affordable;
+}
+
 /** Returns a plain-English problem with an SSH public key, or null when it looks right. */
 export function sshKeyProblem(key: string): string | null {
   const value = key.trim();

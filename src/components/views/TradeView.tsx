@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { CREDITS, averageRentalPrice } from "@/data/mockData";
 import { quoteTrade, trade, type Side } from "@/lib/engine";
@@ -35,12 +36,12 @@ function RouteQuote({ name, best, fee, out, children }: { name: string; best: bo
   );
 }
 
-export function TradeView() {
+export function TradeView({ initialCredit }: { initialCredit: CreditSymbol }) {
   const state = useAppState();
   const { session, openSignIn } = useAuth();
   const { status, busy, run, clear } = useAction();
   const [side, setSide] = useState<Side>("buy");
-  const [credit, setCredit] = useState<CreditSymbol>("SURGE");
+  const [credit, setCredit] = useState<CreditSymbol>(initialCredit);
   const [amountText, setAmountText] = useState("100");
   const [slippageText, setSlippageText] = useState("0.5");
 
@@ -165,6 +166,7 @@ export function TradeView() {
               <Row label="USDG in the pool">{vault.pool ? usd(vault.pool.usdg, 0) : "No pool yet"}</Row>
             </dl>
             <p className="mt-3 text-sm text-muted">Backing does not follow GPU rental prices. The amount of GPU time a credit buys does.</p>
+            <Link href={`/gpu?credit=${credit}`} className="btn btn-quiet mt-4 w-full">Redeem {credit} for GPU</Link>
           </section>
           <section className="px-1 text-sm leading-relaxed text-muted">
             <h2 className="mb-1 text-base font-bold tracking-normal text-ink">What are the two routes?</h2>

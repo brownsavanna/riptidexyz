@@ -13,7 +13,7 @@ const share = (rate: number) => `${Number((rate * 100).toFixed(4))}%`;
 const SECTIONS = [
   ["how-it-works", "How it works"],
   ["fees", "Fees"],
-  ["renting", "Renting a GPU"],
+  ["renting", "Redeeming for a GPU"],
   ["refunds", "Escrow and refunds"],
   ["operators", "Operator rules"],
   ["owner", "What the owner can do"],
@@ -80,7 +80,8 @@ export default function DocsPage() {
           </Section>
 
           <Section id="renting">
-            <p>Choose a GPU, the hours and an operator. You see the full price before you sign in or pay. Launch GPU takes the payment and starts the machine in one step. If you pay with credits, they are redeemed at the Vault as part of that step.</p>
+            <p>Choose a credit, the hours and an operator. You see the full price before you sign in. When you press Launch GPU, your credits are redeemed for USDG at the Vault, that USDG is locked in escrow, and the GPU starts. It is one step, so you never end up with redeemed credits and no GPU order.</p>
+            <p>You can also pay with USDG and keep your credits.</p>
             <Facts
               rows={[
                 ["Paid", "Your payment and the operator's deposit are locked in escrow."],

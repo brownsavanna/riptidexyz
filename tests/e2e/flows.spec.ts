@@ -51,7 +51,6 @@ test("renting: launches with credits and survives a refresh", async ({ page }) =
   await page.getByLabel("Sort by").selectOption("uptime");
   await page.locator("label", { hasText: "Sample Operator A" }).click();
   await page.locator("label", { hasText: "SSH key" }).click();
-  await page.locator("label", { hasText: "SURGE credits" }).click();
   await page.getByRole("button", { name: "Launch GPU" }).click();
   await page.getByRole("button", { name: "Use the sample account" }).click();
   await page.getByRole("button", { name: "Launch GPU" }).click();
@@ -72,6 +71,7 @@ test("renting: launches with credits and survives a refresh", async ({ page }) =
 test("refunding: a failed health check returns the payment and the deposit", async ({ page }) => {
   await page.goto("/gpu");
   await signIn(page);
+  await page.locator("label", { hasText: "Pay with USDG" }).click();
   await setDemo(page, "Make the next GPU health check fail");
   await page.getByRole("button", { name: "Launch GPU" }).click();
   await expect(page.getByText(/did not pass its health check\. We returned 10\.74 USDG/)).toBeVisible();
@@ -115,6 +115,7 @@ test("reservations: hold, cancel, hold again and start", async ({ page }) => {
   await signIn(page);
   for (const id of ["R-1005", "R-1008"]) {
     await page.goto("/gpu");
+    await page.locator("label", { hasText: "Pay with USDG" }).click();
     await page.locator("label", { hasText: "Hold for 30 min" }).click();
     await page.getByRole("button", { name: "Launch GPU" }).click();
     await page.getByRole("link", { name: "Open My GPUs" }).click();
@@ -159,8 +160,9 @@ test("activity filters narrow the list and can be cleared", async ({ page }) => 
 test("sign-in: checks the email, explains a missing wallet, and signs out", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("banner").getByRole("button", { name: "Sign in" }).click();
-  await page.getByRole("button", { name: "Connect a browser wallet" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Connect wallet" }).click();
   await expect(page.getByText("No wallet was found in this browser.")).toBeVisible();
+  await page.getByRole("button", { name: "Sign in another way" }).click();
   await page.getByLabel("Email address").fill("nope");
   await page.getByRole("button", { name: "Continue with email" }).click();
   await expect(page.getByText("Enter a full email address")).toBeVisible();
@@ -214,4 +216,22 @@ test("a GPU that breaks is refunded without asking", async ({ page }) => {
   await page.clock.fastForward(61_000);
   await expect(card).toHaveCount(0);
   await expect(page.getByText("The GPU stopped working").first()).toBeVisible();
+});
+
+test("redeeming for a GPU: shows what is redeemed, uses all credits and offers to buy more", async ({ page }) => {
+  await page.goto("/trade");
+  await page.locator("label", { hasText: "EDDY" }).click();
+  await page.getByRole("link", { name: "Redeem EDDY for GPU" }).click();
+  await expect(page.getByRole("heading", { name: "Redeem for GPU" })).toBeVisible();
+  await expect(page.locator("label", { hasText: "EDDY" }).getByRole("radio")).toBeChecked();
+  await expect(page.getByText("You redeem")).toBeVisible();
+  await signIn(page);
+  await page.getByRole("button", { name: /^Use my EDDY: up to/ }).click();
+  await expect(page.getByLabel("Hours")).not.toHaveValue("4");
+  await page.getByRole("button", { name: "Launch GPU" }).click();
+  await expect(page.getByRole("region", { name: "Your new rental" }).getByText("Running", { exact: true })).toBeVisible();
+  await page.locator("label", { hasText: "SWELL" }).click();
+  await expect(page.getByText("You do not have enough SWELL.")).toBeVisible();
+  await page.getByRole("link", { name: "buy SWELL" }).click();
+  await expect(page.locator("label", { hasText: "SWELL" }).getByRole("radio")).toBeChecked();
 });

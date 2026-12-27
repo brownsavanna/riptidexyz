@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { AUTO_REFUND_MS, DEMO_TIMING, RESERVATION_MINUTES, SAMPLE_SSH_KEY, createSampleState } from "@/data/mockData";
-import { addToPool, cancelReservation, endEarly, launch, quoteTrade, requestFailureRefund, simulateFault, sshKeyProblem, startReservation, tick, trade, type LaunchInput } from "@/lib/engine";
+import { AUTO_REFUND_MS, DEMO_TIMING, OPERATORS, RESERVATION_MINUTES, SAMPLE_SSH_KEY, createSampleState } from "@/data/mockData";
+import { addToPool, cancelReservation, endEarly, hoursForCredits, launch, priceRental, quoteTrade, requestFailureRefund, simulateFault, sshKeyProblem, startReservation, tick, trade, type LaunchInput } from "@/lib/engine";
 import { backing, poolPrice } from "@/lib/math";
 import { CREDIT_SYMBOLS, type AppState, type Rental } from "@/lib/types";
 
@@ -76,6 +76,15 @@ describe("renting", () => {
     expect(state.balances.usdg).toBeGreaterThanOrEqual(2_500);
     expect(state.balances.usdg).toBeLessThan(2_500.001);
     expect(state.activity.slice(0, 2).map((item) => item.type)).toEqual(["rent", "redeem"]);
+  });
+  it("finds the most hours a credit balance can redeem for", () => {
+    const vault = fresh().vaults.SURGE;
+    const operator = OPERATORS[0]!;
+    const hours = hoursForCredits(vault, operator, "SURGE", 120);
+    expect(priceRental(vault, operator, "SURGE", hours)!.creditsNeeded).toBeLessThanOrEqual(120);
+    expect(priceRental(vault, operator, "SURGE", hours + 1)!.creditsNeeded).toBeGreaterThan(120);
+    expect(hoursForCredits(vault, operator, "SURGE", 0)).toBe(0);
+    expect(hoursForCredits(vault, operator, "SURGE", 1e9)).toBe(168);
   });
   it("refuses bad orders without charging", () => {
     expect(() => launch(fresh(), { ...order, hours: 0 }, NOW)).toThrow(/whole number/);
