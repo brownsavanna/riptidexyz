@@ -1,0 +1,28 @@
+name: Check the live site
+
+# Runs about every 30 minutes. When a run fails, GitHub emails the person who last changed this schedule.
+on:
+  schedule:
+    - cron: "11,41 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-live
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node scripts/check-live.mjs
+        env:
+          # Set these under Settings, Secrets and variables, Actions, Variables if the addresses change.
+          SITE_URL: ${{ vars.SITE_URL || 'https://www.riptyde.xyz' }}
+          API_URL: ${{ vars.API_URL }}

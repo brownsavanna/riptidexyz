@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
+import { LEGAL_OPEN, LEGAL_PAGES } from "@/config/legal";
 import { SITE } from "@/config/site";
 import { ESCROW_ADDRESS, PROVIDERS, VAULT_ADDRESS, explorerAddress, robinhoodChain } from "@/config/network";
 import { AuthProvider, shortAddress, useAuth } from "./auth";
@@ -111,7 +112,7 @@ function Footer() {
         <ul className="grid content-start md:justify-items-end">
           {contracts.map(([name, address]) => address && <li key={name}><ExternalLink href={explorerAddress(address)} className="text-link inline-flex min-h-11 min-w-11 items-center md:justify-end">{name} contract</ExternalLink></li>)}
           {Object.values(PROVIDERS).map(({ name, site }) => <li key={name}><ExternalLink href={site} className="text-link inline-flex min-h-11 min-w-11 items-center md:justify-end">{name}</ExternalLink></li>)}
-          <li><Link href="/docs#risks" className="text-link inline-flex min-h-11 min-w-11 items-center md:justify-end">Risks</Link></li>
+          {(LEGAL_OPEN ? LEGAL_PAGES : []).map(({ href, label }) => <li key={href}><Link href={href} className="text-link inline-flex min-h-11 min-w-11 items-center md:justify-end">{label}</Link></li>)}
         </ul>
       </div>
     </footer>

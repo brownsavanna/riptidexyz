@@ -6,8 +6,9 @@ export const SITE = {
   name: "Riptyde",
   /** For addresses, package names and saved browser data. */
   slug: "riptyde",
-  /** PLACEHOLDER. The .example ending can never be a real website. Replace it once the domain is confirmed. */
-  domain: "riptyde.example",
+  /** The domain without "www". Vercel sends visitors from here to the www address below. */
+  domain: "riptyde.xyz",
 } as const;
 
-export const SITE_URL = `https://${SITE.domain}`;
+/** The main address of the website. */
+export const SITE_URL = `https://www.${SITE.domain}`;

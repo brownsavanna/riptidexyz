@@ -1,7 +1,10 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { SITE, SITE_URL } from "@/config/site";
+
+// These read every project file, which is slow on a busy computer.
+vi.setConfig({ testTimeout: 60_000 });
 
 const read = (path: string) => readFileSync(path, "utf8");
 
@@ -9,7 +12,8 @@ describe("product name", () => {
   it("has one spelling in three forms", () => {
     expect(SITE.name.toUpperCase()).toBe(SITE.wordmark);
     expect(SITE.name.toLowerCase()).toBe(SITE.slug);
-    expect(new URL(SITE_URL).hostname).toBe(SITE.domain);
+    expect(new URL(SITE_URL).hostname).toBe(`www.${SITE.domain}`);
+    expect(read(".github/workflows/check-live.yml")).toContain(`'${SITE_URL}'`);
   });
 
   it("matches the files that cannot read the config", () => {

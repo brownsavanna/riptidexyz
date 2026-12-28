@@ -9,7 +9,7 @@ import { PROVIDERS, RPC_URL, USDG_ADDRESS, explorerTx, readAddress, robinhoodCha
 import { vaultAbi } from "@/contracts/abi";
 import { CREDIT_SYMBOLS, creditForGpu } from "@/data/credits";
 import { backendWarning } from "@/lib/backendWarning";
-import { latensEscrowAbi, readStatus } from "@/lib/launch";
+import { checkStillHeld, latensEscrowAbi, readStatus } from "@/lib/launch";
 import { cheapest } from "@/lib/offers";
 import { fromBase64Json, readLatensRequest, readTexelRequest, texelAuthorization, texelPaymentHeader } from "@/lib/payments";
 import { sshKeyProblem } from "@/lib/ssh";
@@ -156,7 +156,7 @@ describe("docs and the deploy page", () => {
     const { default: DocsPage } = await import("@/app/docs/page");
     const page = text(renderToStaticMarkup(createElement(DocsPage)));
     expect(page).toContain(shown);
-    expect(page).toContain("have not been audited");
+    expect(page).toContain("Neither has been audited");
     expect(page).toContain("chain ID 4663");
     expect(page).toContain("counted apart from the reserves");
     expect(page).not.toContain("It stays in the reserve");
@@ -173,4 +173,11 @@ describe("docs and the deploy page", () => {
     // Only the Vault is deployed for now.
     expect(script).not.toMatch(/escrow|arbiter/i);
   });
+});
+
+it("refuses to pay once a price has run out, or is about to", () => {
+  expect(() => checkStillHeld({ expiresAt: Date.now() + 60_000 })).not.toThrow();
+  for (const expiresAt of [Date.now() + 5_000, Date.now() - 1]) expect(() => checkStillHeld({ expiresAt })).toThrow("this payment was not sent");
+  const launch = readFileSync("src/lib/launch.ts", "utf8");
+  expect(launch).toMatch(/await allowUsdg\(account, escrow[^\n]*\n\s*checkStillHeld\(launch\);/);
 });

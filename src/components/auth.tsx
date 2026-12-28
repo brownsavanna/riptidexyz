@@ -3,11 +3,16 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { Connector } from "wagmi";
 import { connect, disconnect, getConnections, getConnectors, reconnect, watchConnectors } from "wagmi/actions";
+import { LEGAL_OPEN } from "@/config/legal";
 import { robinhoodChain } from "@/config/network";
+import { PROJECT_ID } from "@/config/phoneWallets";
 import { wagmiConfig } from "@/lib/chain";
 import { FlowError } from "@/lib/errors";
+import { PHONE_CONNECTOR_ID, phoneConnector } from "@/lib/phoneWallet";
 import { useAction } from "@/lib/store";
-import { wasDeclined } from "@/lib/wallet";
+import { walletProblem, wasDeclined } from "@/lib/wallet";
+import { PhoneWallets } from "./PhoneWallets";
+import { LegalLinks } from "./prose";
 import { ActionNotice, BusyLabel, Modal } from "./ui";
 import { useWalletAddress } from "./useVault";
 
@@ -38,14 +43,19 @@ async function connectWallet(connector: Connector): Promise<void> {
   } catch (error) {
     if (error instanceof FlowError) throw error;
     if (wasDeclined(error)) throw new FlowError("You declined the request in your wallet, so nothing was connected.");
-    throw new FlowError(`Your wallet could not connect to ${robinhoodChain.name}. Unlock it, then try again.`);
+    throw new FlowError(walletProblem(error) ?? `Your wallet could not connect to ${robinhoodChain.name}. Unlock it, then try again.`);
   }
 }
 
 /** Connects again after a page refresh, but only a wallet that was connected here before. */
 function useReconnect() {
   useEffect(() => {
-    void Promise.resolve(wagmiConfig.storage?.getItem("recentConnectorId")).then((recent) => (recent ? reconnect(wagmiConfig) : null)).catch(() => undefined);
+    const again = async () => {
+      const recent = await wagmiConfig.storage?.getItem("recentConnectorId");
+      if (recent !== PHONE_CONNECTOR_ID) return recent ? reconnect(wagmiConfig) : null;
+      return PROJECT_ID ? reconnect(wagmiConfig, { connectors: [phoneConnector()] }) : null;
+    };
+    void again().catch(() => undefined);
   }, []);
 }
 
@@ -65,8 +75,8 @@ function useWallets(): readonly Connector[] {
 
 const isPhone = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1);
 
-/** Phone browsers have no wallet extensions, so the page has to be opened inside the wallet app, where connecting works as usual. */
-function PhoneWallets() {
+/** The other way on a phone: open the page inside the wallet app, where connecting works as it does with an extension. */
+function WalletAppBrowser() {
   const [copied, setCopied] = useState<"yes" | "failed" | null>(null);
   const page = `${window.location.host}${window.location.pathname}`;
   const copy = async () => {
@@ -79,10 +89,8 @@ function PhoneWallets() {
   };
   return (
     <div className="grid gap-3">
-      <div role="status" className="grid gap-2 rounded-2xl bg-sunken p-4">
-        <p className="font-bold">No wallet was found in this browser.</p>
-        <p className="text-muted">On a phone, wallets connect inside their own app. Open this page there, then press Connect Wallet again.</p>
-      </div>
+      {!PROJECT_ID && <p className="font-bold">No wallet was found in this browser.</p>}
+      <p className="text-muted">Open this page inside your wallet app, then press Connect Wallet again there.</p>
       {/* Format from https://docs.metamask.io, "Use deeplinks". */}
       <a href={`https://link.metamask.io/dapp/${page}`} className="btn btn-dark min-h-12 w-full">Open in MetaMask</a>
       <button type="button" className="btn btn-quiet w-full" onClick={() => void copy()}>{copied === "yes" ? "Link copied" : "Copy link for another wallet"}</button>
@@ -97,6 +105,9 @@ function WalletForm({ onDone }: { onDone: () => void }) {
   const { status, busy, run } = useAction();
   const [active, setActive] = useState("");
   const wallets = useWallets();
+  const onPhone = isPhone();
+  // Inside a wallet app's own browser its wallet is already here, so nothing else is offered.
+  const showPhones = PROJECT_ID !== null && !busy && !(onPhone && wallets.length > 0);
   const choose = (connector: Connector) => {
     if (busy) return;
     setActive(connector.uid);
@@ -123,8 +134,8 @@ function WalletForm({ onDone }: { onDone: () => void }) {
             ))}
           </div>
         </>
-      ) : isPhone() ? (
-        <PhoneWallets />
+      ) : PROJECT_ID ? null : onPhone ? (
+        <WalletAppBrowser />
       ) : (
         <div role="status" className="grid gap-2 rounded-2xl bg-sunken p-4">
           <p className="font-bold">No wallet was found in this browser.</p>
@@ -132,7 +143,25 @@ function WalletForm({ onDone }: { onDone: () => void }) {
         </div>
       )}
       <ActionNotice status={status} />
+      {showPhones && (
+        <section aria-labelledby="phone-wallets" className={`grid gap-3 ${wallets.length > 0 ? "border-t border-line pt-4" : ""}`}>
+          <h3 id="phone-wallets" className="font-bold">{onPhone ? "Choose your wallet app" : "Use a wallet on your phone"}</h3>
+          <PhoneWallets onPhone={onPhone} connect={connectWallet} onDone={onDone} />
+          {onPhone && (
+            <details>
+              <summary className="min-h-11 cursor-pointer content-center font-semibold">Not working? Try another way</summary>
+              <WalletAppBrowser />
+            </details>
+          )}
+        </section>
+      )}
       <p className="text-sm text-muted">Connecting only shares your public address. Every payment is shown to you first, and only your wallet can approve it.</p>
+      {LEGAL_OPEN && (
+        <div className="text-sm text-muted">
+          <p>By connecting, you accept the Terms.</p>
+          <LegalLinks onNavigate={onDone} />
+        </div>
+      )}
     </div>
   );
 }
