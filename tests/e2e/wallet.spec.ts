@@ -1,7 +1,10 @@
 import type { Page } from "@playwright/test";
-import { connect, expect, mockNetwork, mockOffers, test } from "./helpers";
+import { OFFERS, connect, expect, mockNetwork, mockOffers, test } from "./helpers";
+import { SSH_KEY, base64, texelChallenge } from "../unit/fixtures";
 
 const ADDRESS = "0x1111111111111111111111111111111111111111";
+/** Set it for the tests as well as the build, so both know that phone wallets are on. */
+const PHONE_WALLETS_ON = Boolean(process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID);
 const OTHER = "0x2222222222222222222222222222222222222222";
 
 /** A stand-in wallet extension that announces itself the way real ones do. It starts on Ethereum, not Robinhood Chain. */
@@ -118,6 +121,38 @@ test("refuses a wallet that stays on another network", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Disconnect" })).toHaveCount(0);
 });
 
+/** WalletConnect's relay, answering without the real network. No phone ever replies. */
+const mockRelay = (page: Page) =>
+  page.routeWebSocket(/relay\.walletconnect/, (socket) => {
+    socket.onMessage((message) => {
+      const { id, method } = JSON.parse(String(message)) as { id: number; method?: string };
+      if (method) socket.send(JSON.stringify({ id, jsonrpc: "2.0", result: method.endsWith("ubscribe") ? "a".repeat(64) : true }));
+    });
+  });
+
+test.describe("wallet apps on a phone", () => {
+  test.skip(!PHONE_WALLETS_ON, "Needs a build with NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID");
+
+  test("shows each wallet's icon, then a code to scan, and contacts nobody before that", async ({ page }) => {
+    const outside: string[] = [];
+    page.on("request", (request) => /walletconnect|reown/.test(new URL(request.url()).host) && outside.push(request.url()));
+    page.on("websocket", (socket) => outside.push(socket.url()));
+    await mockRelay(page);
+    await page.goto("/");
+    await openWallets(page);
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.locator("img")).toHaveCount(6);
+    for (const icon of await dialog.locator("img").all()) expect(await icon.evaluate((image: HTMLImageElement) => image.decode().then(() => image.naturalWidth))).toBeGreaterThan(0);
+    expect(outside).toEqual([]);
+    for (const button of await dialog.getByRole("button").all()) expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await dialog.getByRole("button", { name: "Trust Wallet" }).click();
+    await expect(dialog.getByRole("img", { name: "Connection code to scan with Trust Wallet" })).toBeVisible({ timeout: 30_000 });
+    await dialog.getByRole("button", { name: "Choose another wallet" }).click();
+    await dialog.getByRole("button", { name: "MetaMask" }).click();
+    await expect(dialog.getByRole("img", { name: "Connection code to scan with MetaMask" })).toBeVisible();
+  });
+});
+
 test.describe("on a phone without a wallet in the browser", () => {
   test.use({ userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1" });
 
@@ -126,6 +161,7 @@ test.describe("on a phone without a wallet in the browser", () => {
     await page.goto("/trade");
     const host = new URL(page.url()).host;
     await openWallets(page);
+    if (PHONE_WALLETS_ON) await page.getByText("Not working? Try another way").click();
     await expect(page.getByRole("link", { name: "Open in MetaMask" })).toHaveAttribute("href", `https://link.metamask.io/dapp/${host}/trade`);
     await page.getByRole("button", { name: "Copy link for another wallet" }).click();
     await expect(page.getByRole("button", { name: "Link copied" })).toBeVisible();
@@ -140,4 +176,23 @@ test.describe("on a phone without a wallet in the browser", () => {
     await page.getByRole("button", { name: "Test Wallet" }).click();
     await expect(page.getByRole("button", { name: "Disconnect" })).toBeVisible();
   });
+});
+
+test("keeps an exact price with its own GPU when that GPU leaves the list", async ({ page }) => {
+  await installWallet(page);
+  await page.route("**/api/texel/instances", (route) => route.fulfill({ status: 402, headers: { "payment-required": base64(texelChallenge("2030000")) }, json: {} }));
+  await page.goto("/gpu?credit=SURGE");
+  await connect(page);
+  await page.getByLabel("SSH public key").fill(SSH_KEY);
+  await page.getByRole("button", { name: "Get exact price" }).click();
+  const panel = page.getByRole("complementary");
+  await expect(panel.getByRole("button", { name: "Pay 2.03 USDG" })).toBeVisible();
+  await expect(panel.getByText("H100 PCIe")).toBeVisible();
+
+  const others = [{ ...OFFERS[0]!, id: "h100-sxm", gpuModel: "H100 SXM", pricePerHourUsd: 2.79 }];
+  await mockOffers(page, { offers: others, errors: [], updatedAt: 2 });
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(page.getByRole("radio", { name: /H100 SXM/ })).toBeVisible();
+  await expect(panel.getByText("H100 PCIe")).toBeVisible();
+  await expect(panel.getByText("H100 SXM")).toHaveCount(0);
 });

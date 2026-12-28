@@ -1,8 +1,29 @@
 import path from "node:path";
 import type { NextConfig } from "next";
 
+const WALLETCONNECT = ["walletconnect.com", "walletconnect.org"];
+const rpc = process.env.NEXT_PUBLIC_RPC_URL?.trim() || "https://rpc.mainnet.chain.robinhood.com";
+
+/**
+ * The only places a page may load from or send to. If someone slipped a bad script into a page, this stops it loading
+ * more code or sending data elsewhere. Next.js and the theme script need inline scripts, so those stay allowed.
+ */
+const policy = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  ["connect-src 'self'", new URL(rpc).origin, ...WALLETCONNECT.flatMap((host) => [`https://*.${host}`, `wss://*.${host}`]), ...(process.env.NODE_ENV === "development" ? ["ws:"] : [])].join(" "),
+  ["frame-src", ...WALLETCONNECT.map((host) => `https://*.${host}`)].join(" "),
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "object-src 'none'",
+  "form-action 'self'",
+].join("; ");
+
 const securityHeaders = [
-  { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'" },
+  { key: "Content-Security-Policy", value: policy },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },

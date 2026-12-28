@@ -43,7 +43,7 @@ export const mockNetwork = (page: Page) =>
     await route.fulfill({ json: Array.isArray(body) ? body.map(answer) : answer(body) });
   });
 
-export const PAGES = ["/", "/trade", "/gpu", "/liquidity", "/activity", "/portfolio", "/docs"];
+export const PAGES = ["/", "/trade", "/gpu", "/liquidity", "/activity", "/portfolio", "/docs", ...(process.env.NEXT_PUBLIC_LEGAL_DRAFT === "1" ? ["/terms", "/privacy"] : [])];
 
 export async function connect(page: Page) {
   await page.getByRole("banner").getByRole("button", { name: "Connect Wallet" }).click();

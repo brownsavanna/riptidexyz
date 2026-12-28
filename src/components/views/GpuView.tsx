@@ -49,13 +49,15 @@ export function GpuView({ initialCredit, initialOffer }: { initialCredit: Credit
   const inTier = data?.offers.filter((offer) => offer.sku === credit && (provider === "all" || offer.provider === provider)) ?? [];
   const offers = inTier.filter(({ available }) => available);
   const listedOnly = inTier.filter(({ available, inStock }) => inStock && !available).length;
-  const offer = offers.find(({ id }) => id === chosen) ?? offers[0];
+  const listed = offers.find(({ id }) => id === chosen) ?? offers[0];
+  const held = quote && address === quote.wallet && quote.expiresAt > now ? quote : null;
+  // A held price stays with its own GPU, even if that GPU leaves the list while the person is deciding.
+  const offer = held?.offer ?? listed;
   const length = LENGTHS[offer?.provider ?? "texel"];
   const text = minutesText ?? "1";
   const minutes = minutesText === null ? 60 : /^\d{1,5}$/.test(text) ? Number(text) * length.perUnit : 0;
   const minutesProblem = minutes >= length.least && minutes <= length.most ? null : `Enter a whole number from ${length.least / length.perUnit} to ${(length.most / length.perUnit).toLocaleString("en-US")}.`;
   const keyProblem = sshKeyProblem(sshKey);
-  const held = quote && address === quote.wallet && quote.expiresAt > now ? quote : null;
   const market = vault.data?.credits[credit];
   const needed = held && market && vault.data ? creditsFor(market, held.amount, vault.data.feeBps) : null;
   const short = !held ? false : payWith === "usdg" ? usdgBalance.data !== null && usdgBalance.data < held.amount : needed !== null && market !== undefined && market.balance < needed;

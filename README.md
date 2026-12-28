@@ -107,13 +107,14 @@ Both deploy from this repository. Deploy the backend first, because the website 
 
 | Setting | Where | Value |
 |---|---|---|
-| `ALLOWED_ORIGINS` | Railway | Your website's address, such as `https://your-site.vercel.app`. Other websites are refused |
+| `ALLOWED_ORIGINS` | Railway | Every address of your website, separated by commas, such as `https://www.riptyde.xyz,https://riptyde.xyz`. Other websites are refused |
 | `AGENT_API_KEYS` | Railway | The keys agents must send, separated by commas |
 | `BACKEND_URL` | Vercel | The Railway address, starting with `https://` |
 | `NEXT_PUBLIC_VAULT_ADDRESS` | Vercel | From the deployment |
 | `NEXT_PUBLIC_ESCROW_ADDRESS` | Vercel | Leave blank. The escrow is not deployed |
 | `NEXT_PUBLIC_USDG_ADDRESS` | Vercel | `0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168` |
 | `NEXT_PUBLIC_RPC_URL` | Vercel | `https://rpc.mainnet.chain.robinhood.com`, or your own |
+| `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` | Vercel | Optional. The Project ID from [WalletConnect](https://dashboard.walletconnect.com). It lets people connect a wallet app on their phone. Allow only your own domains for it there |
 | `NEXT_PUBLIC_DEPLOY_BLOCK` | Vercel | Optional. The block the Vault was deployed in |
 
 Redeploy the website after changing a setting. Run one copy of the backend only: it remembers agent orders in memory, which clears when it restarts.
@@ -131,11 +132,24 @@ Redeploy the website after changing a setting. Run one copy of the backend only:
 
 The Docs page explains how an agent pays.
 
+## Terms and Privacy
+
+These pages answer 404, and nothing links to them, until every fact in `src/config/legal.ts` is filled in. To read the drafts on your own computer, run this in PowerShell and open http://localhost:3000/terms:
+
+```powershell
+$env:NEXT_PUBLIC_LEGAL_DRAFT = "1"; npm run dev
+```
+
+## Alerts
+
+GitHub runs `scripts/check-live.mjs` about every 30 minutes. It opens each page and checks the backend, the live prices and the network. If something stays down for three tries, the run fails and GitHub emails the person who last changed the schedule. GitHub can start a run late, and it pauses the schedule after 60 days without a change to the repository. If the website or backend moves, set `SITE_URL` and `API_URL` under Settings, Secrets and variables, Actions, Variables.
+
 ## Where things are
 
 | Path | Contents |
 |---|---|
 | `src/config/network.ts` | The network, contract addresses and provider addresses |
+| `src/config/legal.ts` | The owner's facts for the Terms and Privacy pages |
 | `src/config/site.ts` | The product name and domain. The domain is a placeholder until it is confirmed |
 | `src/server` | The API, shared by the website and the standalone backend |
 | `src/lib/payments.ts` | Checks every payment request before anyone pays it |

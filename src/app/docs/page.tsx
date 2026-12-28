@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { LogoMark } from "@/components/Logo";
+import { Facts } from "@/components/prose";
 import { ExternalLink, PageTitle } from "@/components/ui";
 import { SITE } from "@/config/site";
 import { ESCROW_ADDRESS, PROVIDERS, USDG_ADDRESS, VAULT_ADDRESS, explorerAddress, robinhoodChain } from "@/config/network";
@@ -15,7 +16,6 @@ const SECTIONS = [
   ["refunds", "Refunds"],
   ["escrow", "The rental escrow"],
   ["owner", "What the owner can do"],
-  ["risks", "Risks"],
   ["contracts", "Contracts"],
   ["api", "Agent API"],
 ] as const;
@@ -29,20 +29,6 @@ function Section({ id, children }: { id: (typeof SECTIONS)[number][0]; children:
   );
 }
 
-function Facts({ rows }: { rows: readonly (readonly [string, ReactNode])[] }) {
-  return (
-    <dl className="panel divide-y divide-line">
-      {rows.map(([term, detail]) => (
-        <div key={term} className="grid gap-1 p-4 sm:grid-cols-[13rem_1fr] sm:gap-4">
-          <dt className="font-bold">{term}</dt>
-          <dd className="min-w-0 break-words text-muted">{detail}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
-const Bullets = ({ items }: { items: string[] }) => <ul className="grid list-disc gap-2 pl-5 marker:text-accent">{items.map((item) => <li key={item}>{item}</li>)}</ul>;
 const Code = ({ children }: { children: string }) => <pre className="rounded-2xl border border-line bg-raised p-4 font-mono text-sm leading-relaxed break-words whitespace-pre-wrap">{children}</pre>;
 
 const Address = ({ value }: { value: string }) => <ExternalLink href={explorerAddress(value)} className="inline-flex min-h-11 items-center font-mono text-sm break-all underline">{value}</ExternalLink>;
@@ -51,7 +37,7 @@ const Mono = ({ children }: { children: string }) => <code className="font-mono 
 export default function DocsPage() {
   return (
     <>
-      <PageTitle title={`How ${SITE.wordmark} works`}>A plain-English guide to credits, rentals, fees, refunds and risks on {robinhoodChain.name}.</PageTitle>
+      <PageTitle title={`How ${SITE.wordmark} works`}>A plain-English guide to credits, rentals, fees and refunds on {robinhoodChain.name}.</PageTitle>
       <div className="grid items-start gap-10 lg:grid-cols-[14rem_1fr]">
         <nav aria-label="On this page" className="panel p-2 lg:sticky lg:top-24">
           <LogoMark className="mt-2 mb-1 ml-3 size-10" />
@@ -128,20 +114,6 @@ export default function DocsPage() {
               ]}
             />
             <p>There is no {SITE.name} platform token.</p>
-          </Section>
-
-          <Section id="risks">
-            <Bullets
-              items={[
-                "The Vault and the escrow contract have not been audited. A bug could lose the money in them, so only use what you can afford to lose.",
-                "Payments are real and cannot be undone.",
-                "A credit is not a promise of a fixed number of GPU hours. If rental prices rise, it buys less time.",
-                "Buying and redeeming each cost a fee, so redeeming straight away returns less than you paid.",
-                "USDG is run by its issuer, which can freeze or change it. If it loses its value, so does the backing.",
-                "Texel and LATENS are separate companies. They set their own prices and can change or stop their service.",
-                "In the escrow contract, the arbiter's decision is trusted and is made outside the blockchain.",
-              ]}
-            />
           </Section>
 
           <Section id="contracts">

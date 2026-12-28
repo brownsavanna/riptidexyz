@@ -86,10 +86,15 @@ async function redeemFirst(launch: LaunchQuote, onStep: (step: string) => void) 
   await redeemForProvider(VAULT_ADDRESS, { token: credit.token, amount: spend, minimum: launch.amount, provider: launch.offer.provider, account: launch.wallet });
 }
 
+/** Checked again right before paying, because approving in a wallet can take longer than the price is held. */
+export function checkStillHeld({ expiresAt }: Pick<LaunchQuote, "expiresAt">) {
+  if (Date.now() > expiresAt - 15_000) throw new FlowError("That price has expired, so this payment was not sent. Get a new price and try again.");
+}
+
 /** Pays from the connected wallet and starts the GPU. Every request names the exact amount and where it goes. */
 export async function payAndLaunch(launch: LaunchQuote, options: { withCredits: boolean; onRedeemed: () => void; onStep: (step: string) => void }): Promise<SavedRental> {
   const { onStep } = options;
-  if (Date.now() > launch.expiresAt - 15_000) throw new FlowError("That price has expired. Get a new price and try again.");
+  checkStillHeld(launch);
   let account: Address;
   try {
     account = await connectedAccount(launch.wallet);
@@ -148,6 +153,7 @@ async function payLatens(launch: LaunchQuote, request: LatensRequest, account: A
   let hash: Hex;
   try {
     await allowUsdg(account, escrow, request.amount, onStep);
+    checkStillHeld(launch);
     onStep("Confirm the payment in your wallet");
     const { request: call } = await simulateContract(wagmiConfig, {
       address: escrow,
